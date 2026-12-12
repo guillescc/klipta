@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 190" role="img" aria-label="KLIPTA logo">
+
+
+<g transform="translate(0,0)">
+  <path d="M18 22 Q18 10 30 10 H94 L18 86 Z" fill="#FF4A2E"/>
+  <path d="M112 10 H174 Q181 10 176 17 L119 74 H57 Z" fill="#3FB9A6"/>
+  <path d="M18 108 L76 50 V166 Q76 178 64 178 H30 Q18 178 18 166 Z" fill="#3FB9A6"/>
+  <path d="M92 91 H148 Q154 91 160 97 L213 158 Q222 168 208 168 H160 Q153 168 147 161 Z" fill="#E0789A"/>
+</g>
+
+</svg>

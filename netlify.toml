@@ -1,0 +1,67 @@
+[build]
+  publish = "web/public"
+  command = "echo 'sin paso de build'"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  # Lo que está detrás del bloqueo NO va en la carpeta pública: viaja dentro de la función y solo se sirve si corresponde.
+  included_files = ["web/app/**", "web/admin/**", "web/public/admin-login.html", "web/public/unsubscribe.html"]
+
+# --- Todo lo dinámico pasa por la función ---
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/server/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin"
+  to = "/.netlify/functions/server/admin"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin/*"
+  to = "/.netlify/functions/server/admin/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/app"
+  to = "/.netlify/functions/server/app"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/app/*"
+  to = "/.netlify/functions/server/app/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/unsubscribe/*"
+  to = "/.netlify/functions/server/unsubscribe/:splat"
+  status = 200
+  force = true
+
+# --- Cabeceras de seguridad para los archivos estáticos (la función agrega las suyas) ---
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Resource-Policy = "same-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+
+[[headers]]
+  for = "/admin-login.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
