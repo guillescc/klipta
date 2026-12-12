@@ -177,7 +177,7 @@ async function launchAction(action, extra, title, text, button) {
 function paintNotifyNote() {
   const note = $('#notifyNote');
   if (!me) return;
-  if (!me.security.mail) note.textContent = 'Para enviar avisos por email hay que configurar SMTP_URL y PUBLIC_URL en el servidor.';
+  if (!me.security.mail) note.textContent = 'Para enviar avisos por email hay que configurar SMTP_URL en el servidor.';
   else if (!launch?.launched) note.textContent = 'El aviso de lanzamiento se puede enviar cuando la página esté abierta al público.';
   else note.textContent = 'Envía un email a quienes todavía no recibieron el aviso (hasta 200 por vez).';
 }
@@ -248,7 +248,7 @@ async function loadSecurity() {
     s.https ? check('ok', 'Conexión cifrada (HTTPS)') : check(s.production ? 'bad' : 'warn', 'Estás entrando por HTTP', s.production ? 'En producción hay que usar HTTPS.' : 'Es normal en desarrollo local.'),
     s.forceHttps ? check('ok', 'Redirección automática a HTTPS') : check(s.production ? 'bad' : 'warn', 'La redirección a HTTPS está desactivada'),
     s.ipAllowlist ? check('ok', 'El panel solo responde a IP autorizadas') : check('warn', 'El panel es accesible desde cualquier IP', 'Recomendado: definir ADMIN_IP_ALLOWLIST si tenés IP fija.'),
-    s.mail ? check('ok', 'Avisos por email configurados') : check('warn', 'Avisos por email sin configurar', 'Definí SMTP_URL y PUBLIC_URL.'),
+    s.mail ? check('ok', 'Avisos por email configurados') : check('warn', 'Avisos por email sin configurar', 'Definí SMTP_URL.'),
     check('ok', `Las sesiones vencen a los ${s.sessionIdleMin} min sin actividad y a las ${s.sessionMaxHours} h como máximo`),
   );
 

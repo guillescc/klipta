@@ -61,7 +61,7 @@ describe('criptografía', () => {
 });
 
 describe('configuración de producción: no arranca insegura', () => {
-  const good = { NODE_ENV: 'production', DATA_KEY: 'x'.repeat(40), ALLOWED_HOSTS: 'klipta.app', TRUST_PROXY: '1' };
+  const good = { NODE_ENV: 'production', DATA_KEY: 'x'.repeat(40), MAIN_HOST: 'klipta.app', WAITLIST_HOST: 'espera.klipta.app', TRUST_PROXY: '1' };
   test('con todo bien arranca', () => {
     const c = loadConfig(good);
     assert.equal(c.isProd, true);
@@ -70,10 +70,12 @@ describe('configuración de producción: no arranca insegura', () => {
   for (const [name, patch] of [
     ['sin DATA_KEY', { DATA_KEY: '' }],
     ['DATA_KEY corta', { DATA_KEY: 'corta' }],
-    ['sin ALLOWED_HOSTS', { ALLOWED_HOSTS: '' }],
+    ['sin MAIN_HOST', { MAIN_HOST: '' }],
+    ['sin WAITLIST_HOST', { WAITLIST_HOST: '' }],
+    ['hosts iguales', { WAITLIST_HOST: 'klipta.app' }],
+    ['host con esquema', { MAIN_HOST: 'https://klipta.app' }],
     ['sin TRUST_PROXY', { TRUST_PROXY: '' }],
     ['TRUST_PROXY absurdo', { TRUST_PROXY: '999' }],
-    ['PUBLIC_URL sin https', { PUBLIC_URL: 'http://klipta.app' }],
   ]) {
     test(`falla ${name}`, () => assert.throws(() => loadConfig({ ...good, ...patch }), /Configuración inválida/));
   }
@@ -108,7 +110,7 @@ describe('cabeceras de seguridad', () => {
 
   test('el panel y la app no se cachean', async () => {
     const { cookie } = await s.session();
-    for (const p of ['/admin', '/admin/admin.js', '/app/', '/api/admin/me']) {
+    for (const p of ['/admin', '/admin/admin.js', '/', '/api/admin/me']) {
       const r = await s.req(p, { cookie });
       assert.equal(r.status, 200, p);
       assert.equal(r.headers.get('cache-control'), 'no-store', p);
@@ -154,10 +156,10 @@ describe('HTTPS en producción', () => {
   test('redirige HTTP a HTTPS, manda HSTS y marca la cookie Secure con prefijo __Host-', async () => {
     const s = await start({ config: { forceHttps: true, isProd: true, trustProxy: 1, allowedHosts: ['127.0.0.1'] } });
     try {
-      const http = await s.raw('/', { headers: { host: '127.0.0.1' } });
+      const http = await s.raw('/api/status', { headers: { host: '127.0.0.1' } });
       assert.equal(http.status, 308);
       assert.match(http.headers.location, /^https:\/\/127\.0\.0\.1\//);
-      const https = await s.raw('/', { headers: { host: '127.0.0.1', 'x-forwarded-proto': 'https' } });
+      const https = await s.raw('/api/status', { headers: { host: '127.0.0.1', 'x-forwarded-proto': 'https' } });
       assert.equal(https.status, 200);
       assert.match(https.headers['strict-transport-security'], /max-age=63072000/);
       assert.equal((await s.raw('/healthz')).status, 200);

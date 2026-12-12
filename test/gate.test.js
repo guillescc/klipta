@@ -9,13 +9,15 @@ describe('gate de /app: el público no puede entrar antes del lanzamiento', () =
   });
   after(() => s.close());
 
-  test('la landing es pública', async () => {
+  test('la portada del dominio principal manda al público a la lista de espera, al instante y sin contenido', async () => {
     const r = await s.req('/');
-    assert.equal(r.status, 200);
-    assert.match(r.text, /KLIPTA/);
+    assert.equal(r.status, 302);
+    assert.match(r.headers.get('location'), /^http:\/\/waitlist\.localhost:\d+\/$/);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.ok(!r.text.includes('KLIPTA'));
   });
 
-  test('/app redirige a la landing y no filtra contenido', async () => {
+  test('/app y sus variantes no filtran contenido', async () => {
     for (const p of ['/app', '/app/', '/app/index.html']) {
       const r = await s.req(p);
       assert.ok([302, 404].includes(r.status), `${p} => ${r.status}`);
@@ -98,7 +100,7 @@ describe('gate de /app: el público no puede entrar antes del lanzamiento', () =
   test('el estado público no filtra nada de más', async () => {
     const r = await s.req('/api/status');
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.body).sort(), ['launchAt', 'launched', 'serverNow']);
+    assert.deepEqual(Object.keys(r.body).sort(), ['launchAt', 'launched', 'mainUrl', 'serverNow']);
     assert.equal(r.body.launched, false);
     assert.equal(r.body.launchAt, null);
     assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -121,10 +123,11 @@ describe('ciclo de lanzamiento controlado por el servidor', () => {
     const { cookie, csrf } = await s.session();
 
     // admin entra a la app aunque el público no pueda
-    const adminView = await s.req('/app/', { cookie });
+    assert.equal((await s.req('/')).status, 302); // el público va a la lista de espera
+    const adminView = await s.req('/', { cookie });
     assert.equal(adminView.status, 200);
     assert.ok(adminView.text.includes('KLIPTA'));
-    assert.equal((await s.req('/app', { cookie })).status, 200);
+    assert.equal((await s.req('/app', { cookie })).status, 302);
     assert.equal((await s.req('/admin', { cookie })).status, 200);
     assert.equal((await s.req('/app/app.js', { cookie })).status, 200);
     assert.equal((await s.req('/app/app.js')).status, 404);
@@ -149,6 +152,7 @@ describe('ciclo de lanzamiento controlado por el servidor', () => {
     const open = await s.req('/app/app.js');
     assert.equal(open.status, 200);
     assert.ok(open.text.includes(APP_MARKER));
+    assert.equal((await s.req('/')).status, 200); // ya sin sesión: el público entra a la portada
     const st2 = await s.req('/api/status');
     assert.equal(st2.body.launched, true);
     assert.equal(st2.body.launchAt, null);
@@ -166,8 +170,9 @@ describe('ciclo de lanzamiento controlado por el servidor', () => {
     const now = await s.req('/api/admin/launch', { method: 'POST', cookie: again.cookie, csrf: again.csrf, json: { action: 'unlock_now', code: s.code() } });
     assert.equal(now.status, 200, now.text);
     assert.equal((await s.req('/app/app.js')).status, 200);
-    // "/app" sin barra final (el enlace de la landing) debe servir la app, no un 404
-    const bare = await s.req('/app');
+    // la portada del dominio principal sirve la app; "/app" sin barra manda a la portada
+    assert.equal((await s.req('/app')).headers.get('location'), '/');
+    const bare = await s.req('/');
     assert.equal(bare.status, 200);
     assert.ok(bare.text.includes('KLIPTA'));
     assert.equal(bare.headers.get('cache-control'), 'no-store');

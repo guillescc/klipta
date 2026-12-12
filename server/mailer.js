@@ -11,8 +11,8 @@ export function createMailer(config) {
   const transport = config.smtpUrl === 'json' ? nodemailer.createTransport({ jsonTransport: true }) : nodemailer.createTransport(config.smtpUrl);
   return {
     async sendLaunch(to, token) {
-      const home = `${config.publicUrl}/`;
-      const unsub = `${config.publicUrl}/unsubscribe/${token}`;
+      const home = `${config.mainOrigin}/`;
+      const unsub = `${config.waitlistOrigin}/unsubscribe/${token}`;
       return transport.sendMail({
         from: config.mailFrom,
         to,

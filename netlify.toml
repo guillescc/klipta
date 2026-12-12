@@ -9,9 +9,16 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   # Lo que está detrás del bloqueo NO va en la carpeta pública: viaja dentro de la función y solo se sirve si corresponde.
-  included_files = ["web/app/**", "web/admin/**", "web/public/admin-login.html", "web/public/unsubscribe.html"]
+  included_files = ["web/app/**", "web/admin/**", "web/waitlist/**", "web/public/admin-login.html", "web/public/unsubscribe.html"]
 
 # --- Todo lo dinámico pasa por la función ---
+# La portada de ambos dominios la decide la función (dominio principal: app o redirección; subdominio: lista de espera).
+[[redirects]]
+  from = "/"
+  to = "/.netlify/functions/server/"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/server/api/:splat"

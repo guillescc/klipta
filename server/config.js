@@ -34,10 +34,15 @@ export function loadConfig(env = process.env, overrides = {}) {
     dataKey = DEV_KEY;
   }
 
-  const allowedHosts = toList(env.ALLOWED_HOSTS || (isProd ? '' : 'localhost,127.0.0.1'));
-  if (isProd && allowedHosts.length === 0) {
-    errors.push('ALLOWED_HOSTS es obligatorio en producción (ej: klipta.app,www.klipta.app).');
-  }
+  // Dos hosts: el sitio completo (MAIN_HOST) y la lista de espera (WAITLIST_HOST, un subdominio).
+  // ALLOWED_HOSTS solo agrega hosts extra (ej: *.netlify.app); estos dos siempre están permitidos.
+  const HOST_RE = /^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*$/;
+  const mainHost = String(env.MAIN_HOST || (isProd ? '' : 'localhost')).trim().toLowerCase();
+  const waitlistHost = String(env.WAITLIST_HOST || (isProd ? '' : 'waitlist.localhost')).trim().toLowerCase();
+  if (!HOST_RE.test(mainHost)) errors.push('MAIN_HOST es obligatorio en producción: el dominio del sitio completo, sin https:// (ej: klipta.app).');
+  if (!HOST_RE.test(waitlistHost)) errors.push('WAITLIST_HOST es obligatorio en producción: el subdominio de la lista de espera, sin https:// (ej: espera.klipta.app).');
+  if (mainHost && mainHost === waitlistHost) errors.push('MAIN_HOST y WAITLIST_HOST deben ser distintos.');
+  const allowedHosts = [...new Set([...toList(env.ALLOWED_HOSTS || (isProd ? '' : '127.0.0.1')), mainHost, waitlistHost].filter(Boolean))];
 
   // El número de proxies delante del servidor. Define de dónde sale req.ip, que usan
   // los límites de intentos. Mal configurado, todos los usuarios comparten el mismo límite.
@@ -48,10 +53,6 @@ export function loadConfig(env = process.env, overrides = {}) {
     trustProxy = toInt(env.TRUST_PROXY, NaN);
     if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5) errors.push('TRUST_PROXY debe ser un entero entre 0 y 5.');
   }
-
-  const publicUrl = (env.PUBLIC_URL || '').replace(/\/+$/, '');
-  if (publicUrl && !/^https?:\/\/[^\s/]+$/i.test(publicUrl)) errors.push('PUBLIC_URL debe ser un origen, ej: https://klipta.app');
-  if (isProd && publicUrl && !publicUrl.startsWith('https://')) errors.push('PUBLIC_URL debe usar https en producción.');
 
   if (errors.length) throw new Error('Configuración inválida:\n - ' + errors.join('\n - '));
 
@@ -71,7 +72,11 @@ export function loadConfig(env = process.env, overrides = {}) {
     allowedHosts,
     trustProxy,
     forceHttps: toBool(env.FORCE_HTTPS, isProd),
-    publicUrl,
+    mainHost,
+    waitlistHost,
+    // Orígenes para enlaces de emails. En desarrollo no hay https ni puerto fijo: el servidor arma las redirecciones con el puerto del pedido.
+    mainOrigin: isProd ? `https://${mainHost}` : `http://${mainHost}:${toInt(env.PORT, 3000)}`,
+    waitlistOrigin: isProd ? `https://${waitlistHost}` : `http://${waitlistHost}:${toInt(env.PORT, 3000)}`,
     adminIpAllowlist: toList(env.ADMIN_IP_ALLOWLIST),
     smtpUrl: env.SMTP_URL || '',
     mailFrom: env.MAIL_FROM || 'KLIPTA studio <no-reply@localhost>',

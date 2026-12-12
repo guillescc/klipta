@@ -11,7 +11,7 @@ const limit = (limiter, { name, windowMs, max, perIp = true, mac }) => async (re
   return next();
 };
 
-export function publicRouter({ config, db, launch, sessions, clock, limiter }) {
+export function publicRouter({ config, db, launch, sessions, clock, limiter, urls }) {
   const r = express.Router();
   const mac = config.keys.mac;
   const perIp = limit(limiter, { name: 'wl-ip', windowMs: 15 * 60_000, max: config.limits.waitlistPerWindow, mac });
@@ -26,6 +26,7 @@ export function publicRouter({ config, db, launch, sessions, clock, limiter }) {
       launched: s.launched,
       launchAt: !s.launched && s.launchAt !== null ? new Date(s.launchAt).toISOString() : null,
       serverNow: new Date(s.serverNow).toISOString(),
+      mainUrl: urls.main(req),
     });
   });
 

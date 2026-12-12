@@ -31,7 +31,7 @@ describe('modo Netlify (IP desde la cabecera de la plataforma, hosts con comodí
   test('ALLOWED_HOSTS acepta *.netlify.app pero no otros dominios ni el dominio pelado', async () => {
     const s = await start({ config: { allowedHosts: ['*.netlify.app', 'klipta.app'] } });
     try {
-      const host = (h) => s.raw('/', { headers: { host: h } }).then((r) => r.status);
+      const host = (h) => s.raw('/api/status', { headers: { host: h } }).then((r) => r.status);
       assert.equal(await host('klipta-demo.netlify.app'), 200);
       assert.equal(await host('klipta.app'), 200);
       assert.equal(await host('netlify.app'), 421);
@@ -97,9 +97,9 @@ describe('adaptador de función (serverless-http con el prefijo de Netlify)', as
       const st = await call('GET', '/api/status');
       assert.equal(st.statusCode, 200);
       assert.equal(JSON.parse(st.body).launched, false);
-      const gate = await call('GET', '/app');
+      const gate = await call('GET', '/'); // la redirección de Netlify entrega la portada con el prefijo y barra final
       assert.equal(gate.statusCode, 302);
-      assert.equal(gate.headers.location, '/');
+      assert.match(gate.headers.location, /^http:\/\/waitlist\.localhost\/$/);
       assert.equal((await call('GET', '/app/app.js')).statusCode, 404);
       const bad = await call('POST', '/api/admin/login', { body: { username: 'valeria', password: 'x', code: '000000' } });
       assert.equal(bad.statusCode, 401);
@@ -108,7 +108,8 @@ describe('adaptador de función (serverless-http con el prefijo de Netlify)', as
       const cookies = ok.multiValueHeaders?.['set-cookie'] || [ok.headers['set-cookie']];
       assert.match(cookies[0], /HttpOnly/);
       const cookie = cookies[0].split(';')[0];
-      assert.equal((await call('GET', '/app', { headers: { cookie } })).statusCode, 200);
+      assert.equal((await call('GET', '/', { headers: { cookie } })).statusCode, 200);
+      assert.equal((await call('GET', '/app/app.js', { headers: { cookie } })).statusCode, 200);
       assert.equal((await call('GET', '/admin', { headers: { cookie } })).statusCode, 200);
     } finally {
       await db.close();

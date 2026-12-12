@@ -132,12 +132,12 @@ playBtn.addEventListener('click',e=>{e.stopPropagation();dv.classList.remove('pa
   finally{btn.disabled=false}
  });
 
- let offset=0,launchAt=null,launched=false;
+ let offset=0,launchAt=null,launched=false,mainUrl='/';
  const cds=$$('.countdown'),ctas=$$('[data-cta]'),pad=n=>String(n).padStart(2,'0');
  const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+' d ':'')+pad(h)+':'+pad(m)+':'+pad(s%60)};
  function paint(){
   if(launched){
-   ctas.forEach(a=>{a.textContent='Entrar a KLIPTA';a.setAttribute('href','/app')});
+   ctas.forEach(a=>{a.textContent='Entrar a KLIPTA';a.setAttribute('href',mainUrl)});
    form.hidden=true;msg.hidden=true;$('#wlFine').hidden=true;$('#enterBtn').hidden=false;cds.forEach(c=>c.hidden=true);return;
   }
   form.hidden=false;msg.hidden=false;$('#wlFine').hidden=false;$('#enterBtn').hidden=true;
@@ -152,7 +152,7 @@ playBtn.addEventListener('click',e=>{e.stopPropagation();dv.classList.remove('pa
   try{
    const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)return;
    const d=await r.json();
-   offset=Date.parse(d.serverNow)-Date.now();launched=!!d.launched;launchAt=d.launchAt?Date.parse(d.launchAt):null;paint();
+   offset=Date.parse(d.serverNow)-Date.now();launched=!!d.launched;if(typeof d.mainUrl==='string')mainUrl=d.mainUrl;launchAt=d.launchAt?Date.parse(d.launchAt):null;paint();
   }catch{/* sin conexión: se mantiene el último estado */}
  }
  refresh();setInterval(refresh,30000);setInterval(paint,1000);

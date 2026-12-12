@@ -30,8 +30,6 @@ export function createAppGate({ launch, sessions }) {
     res.setHeader('Vary', 'Cookie');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     if ((await launch.isLaunched()) || (await sessions.fromRequest(req))) return next();
-    const isPage = req.path === '/' || req.path === '';
-    if (isPage && (req.method === 'GET' || req.method === 'HEAD')) return res.redirect(302, '/');
     return res.status(404).type('text/plain').send('Not found');
   };
 }

@@ -29,6 +29,15 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   const audit = createAudit(db, clock);
   const limiter = createRateLimiter({ db, clock });
 
+  // Orígenes de los dos sitios. Se arman SOLO con la configuración (nunca con la cabecera Host), salvo el puerto en desarrollo.
+  const originFor = (host) => (req) => {
+    if (config.isProd) return `https://${host}`;
+    const port = /:(\d{1,5})$/.exec(String(req.headers.host || ''))?.[1];
+    return `http://${host}${port ? `:${port}` : ''}`;
+  };
+  const urls = { main: originFor(config.mainHost), waitlist: originFor(config.waitlistHost) };
+  const isWaitlistHost = (req) => req.hostname.toLowerCase() === config.waitlistHost;
+
   // En una plataforma que garantiza una cabecera con la IP real (Netlify: x-nf-client-connection-ip), se usa esa.
   // Solo se activa desde el adaptador de la plataforma, nunca por configuración de entorno ni por defecto.
   if (config.clientIpHeader) {
@@ -49,6 +58,23 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   app.use(securityHeaders(config));
   app.use(sameOriginGuard(config));
 
+  /* ---------- subdominio de la lista de espera: solo ve lo público ---------- */
+  const WAITLIST_API = new Set(['/api/status', '/api/waitlist', '/api/waitlist/unsubscribe']);
+  app.use(async (req, res, next) => {
+    if (!isWaitlistHost(req)) return next();
+    const p = req.path;
+    const read = req.method === 'GET' || req.method === 'HEAD';
+    if (p === '/' && read) {
+      res.setHeader('Cache-Control', 'no-store');
+      if (await launch.isLaunched()) return res.redirect(302, `${urls.main(req)}/`);
+      return res.sendFile(path.join(webRoot, 'waitlist', 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
+    }
+    if (WAITLIST_API.has(p) || p.startsWith('/assets/') || p.startsWith('/unsubscribe/') || p === '/robots.txt' || p === '/favicon.ico') return next();
+    // Nada de /admin, /app ni la API de administración en este dominio.
+    if (read && !p.startsWith('/api/')) return res.redirect(302, '/');
+    return res.status(404).json({ error: 'not_found' });
+  });
+
   /* ---------- API ---------- */
   const api = express.Router();
   // Limpieza oportunista de registros vencidos (no hay un proceso que corra solo).
@@ -65,7 +91,7 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   });
   api.use(express.json({ limit: '4kb' }));
   api.use('/admin', adminIpAllowlist(config), adminRouter({ config, db, sessions, launch, audit, mailer, clock, limiter }));
-  api.use(publicRouter({ config, db, launch, sessions, clock, limiter }));
+  api.use(publicRouter({ config, db, launch, sessions, clock, limiter, urls }));
   api.use((req, res) => res.status(404).json({ error: 'not_found' }));
   app.use('/api', api);
 
@@ -87,17 +113,31 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
     express.static(path.join(webRoot, 'admin'), { dotfiles: 'deny', index: 'index.html', etag: false, lastModified: false, cacheControl: false, redirect: false }),
   );
 
-  /* ---------- la app: bloqueada hasta el lanzamiento (o para admins) ---------- */
+  /* ---------- sitio completo (dominio principal) ---------- */
+  // La portada del dominio principal es la app. Si no sos admin y todavía no se abrió, te manda a la lista de espera al instante.
+  const entry = async (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if ((await launch.isLaunched()) || (await sessions.fromRequest(req))) {
+      return res.sendFile(path.join(webRoot, 'app', 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
+    }
+    return res.redirect(302, `${urls.waitlist(req)}/`);
+  };
+  app.get('/', entry);
+  app.head('/', entry);
+
+  // Los archivos de la app siguen detrás de la misma puerta. El index ya no vive en /app: va a la portada.
+  app.get(['/app', '/app/'], (req, res) => res.redirect(302, '/'));
   app.use(
     '/app',
     createAppGate({ launch, sessions }),
-    serveIndex(path.join(webRoot, 'app')),
-    express.static(path.join(webRoot, 'app'), { dotfiles: 'deny', index: 'index.html', etag: false, lastModified: false, cacheControl: false, redirect: false }),
+    express.static(path.join(webRoot, 'app'), { dotfiles: 'deny', index: false, etag: false, lastModified: false, cacheControl: false, redirect: false }),
   );
 
   /* ---------- sitio público ---------- */
   app.get('/unsubscribe/:token', noStore, (req, res) => res.sendFile(path.join(webRoot, 'public', 'unsubscribe.html')));
-  app.use(express.static(path.join(webRoot, 'public'), { dotfiles: 'deny', index: 'index.html', redirect: false, maxAge: config.isProd ? '1h' : 0 }));
+  app.use(express.static(path.join(webRoot, 'public'), { dotfiles: 'deny', index: false, redirect: false, maxAge: config.isProd ? '1h' : 0 }));
 
   app.use((req, res) => res.status(404).type('text/plain').send('Not found'));
 

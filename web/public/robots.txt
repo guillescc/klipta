@@ -1,5 +1,5 @@
 User-agent: *
-Disallow: /app
 Disallow: /admin
 Disallow: /api/
 Disallow: /unsubscribe/
+Disallow: /app/

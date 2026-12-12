@@ -3,6 +3,7 @@
 ## Modelo
 
 - **Bloqueo de la app**: el servidor revisa `launch_at` contra su reloj en cada pedido. Nada del navegador influye. Los archivos de la app viven fuera de la carpeta pública.
+- **Dos dominios**: el subdominio de la lista de espera solo atiende lo público (la página, `/api/waitlist`, `/api/status`, baja). Panel, app y API de administración devuelven 404 o redirigen ahí. Los destinos de las redirecciones salen de la configuración, nunca de la cabecera Host.
 - **Admins**: solo por CLI (desde tu computadora, con acceso a la base). Contraseña de 14+ caracteres con scrypt, 2FA TOTP obligatorio (secreto cifrado con AES-256-GCM), anti-reutilización de códigos, bloqueo exponencial por usuario y límite por IP (guardados en la base, valen entre todas las instancias y sobreviven reinicios), mensajes de error idénticos. Un código 2FA se consume de forma atómica: dos pedidos simultáneos no pueden usar el mismo.
 - **Sesiones**: token aleatorio guardado como hash, cookie HttpOnly + SameSite=Strict (+ `__Host-` y Secure en producción), 30 min de inactividad, 8 h máximo, 5 sesiones por admin.
 - **Acciones críticas** (cambiar el lanzamiento, enviar avisos): código 2FA nuevo de un solo uso, token CSRF, verificación de origen y registro de auditoría.

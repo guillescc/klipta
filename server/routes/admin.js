@@ -118,7 +118,7 @@ export function adminRouter({ config, db, sessions, launch, audit, mailer, clock
         https: req.secure,
         forceHttps: config.forceHttps,
         ipAllowlist: config.adminIpAllowlist.length > 0,
-        mail: !!mailer && !!config.publicUrl,
+        mail: !!mailer,
         sessionIdleMin: Math.round(config.sessionIdleMs / 60_000),
         sessionMaxHours: Math.round(config.sessionMaxMs / 3_600_000),
       },
@@ -213,8 +213,8 @@ export function adminRouter({ config, db, sessions, launch, audit, mailer, clock
   });
 
   r.post('/waitlist/notify', async (req, res) => {
-    if (!mailer || !config.publicUrl) {
-      return res.status(409).json({ error: 'mail_not_configured', message: 'Falta configurar SMTP_URL y PUBLIC_URL para enviar avisos.' });
+    if (!mailer) {
+      return res.status(409).json({ error: 'mail_not_configured', message: 'Falta configurar SMTP_URL para enviar avisos.' });
     }
     if (!(await launch.isLaunched())) return res.status(409).json({ error: 'not_launched', message: 'Primero abrí la página al público.' });
     if (!(await stepUp(req, res))) return;
