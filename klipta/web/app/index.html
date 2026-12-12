@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KLIPTA studio · App</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/brand/klipta-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/brand/favicon-32x32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/brand/klipta-app-icon-1024.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="/app/app.css">
+</head><body>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ks" viewBox="0 0 230 190"><path d="M18 22Q18 10 30 10H94L18 86Z" fill="#FF4A2E"/><path d="M112 10H174Q181 10 176 17L119 74H57Z" fill="#3FB9A6"/><path d="M18 108L76 50V166Q76 178 64 178H30Q18 178 18 166Z" fill="#3FB9A6"/><path d="M92 91H148Q154 91 160 97L213 158Q222 168 208 168H160Q153 168 147 161Z" fill="#E0789A"/></symbol></svg>
+<nav aria-label="Principal">
+ <div class="brand"><svg class="lg" viewBox="0 0 230 190" role="img" aria-label="KLIPTA"><use href="#ks"/></svg><span>KLIPTA<small>studio</small></span></div>
+ <div class="items" id="items"><i class="ph" id="ph"></i>
+  <button class="it on" data-v="home"><b data-i="n1"></b><span class="mono">01</span></button>
+  <button class="it" data-v="proj"><b data-i="n2"></b><span>02</span></button>
+  <button class="it" data-v="sty"><b data-i="n3"></b><span>03</span></button>
+  <button class="it" data-v="mkt"><b data-i="n4"></b><span>04</span></button>
+  <button class="it" data-v="pln"><b data-i="n5"></b><span>05</span></button>
+ </div>
+ <div class="cr"><span class="mono soft" data-i="cr"></span><div class="bar"><i id="crb" style="width:62%"></i></div><span class="mono" id="crt">620 / 1000</span></div>
+ <div class="tools"><button class="btn g sm" id="lang" aria-label="Idioma">ES</button><button class="btn g sm" id="theme" aria-label="Tema">◐</button></div>
+</nav>
+<main>
+<!-- INICIO -->
+<section class="view on" id="home">
+ <div class="hd" id="hd"><i class="sl a"></i><i class="sl b"></i><svg class="sl sym" viewBox="0 0 230 190" aria-hidden="true"><use href="#ks"/></svg><p class="tag" data-i="h0"></p><h1 class="h" data-i="h1" style="margin-top:12px"></h1></div>
+ <div class="qa">
+  <button data-go="newp"><b data-i="q1"></b><span data-i="q1d"></span></button>
+  <button data-go="news"><b data-i="q2"></b><span data-i="q2d"></span></button>
+  <button data-go="mkt"><b data-i="q3"></b><span data-i="q3d"></span></button>
+  <button data-go="sty"><b data-i="q4"></b><span data-i="q4d"></span></button>
+ </div>
+ <div class="sec"><h2 class="h" data-i="t1"></h2></div>
+ <div class="task" id="task"><span class="pill work" id="tp"><i></i><b data-i="s_work"></b></span><b data-i="pn1"></b><div class="bar"><i id="tb" style="width:0"></i></div><button class="btn g sm" data-go="proj" data-i="open"></button></div>
+ <div class="sec"><h2 class="h" data-i="t2"></h2><span class="soft" data-i="folders"></span><button class="btn sm" data-go="newp" data-i="q1"></button></div>
+ <div class="grid">
+  <button class="card" data-go="proj"><div class="th w"></div><div class="bd"><h3 data-i="pn1"></h3><span class="pill work"><i></i><b data-i="s_work"></b></span></div></button>
+  <button class="card" data-go="proj"><div class="th c"></div><div class="bd"><h3 data-i="pn2"></h3><span class="pill wait"><i></i><b data-i="s_wait"></b></span></div></button>
+  <button class="card" data-go="proj"><div class="th m"></div><div class="bd"><h3 data-i="pn3"></h3><span class="pill done"><i></i><b data-i="s_done"></b></span></div></button>
+ </div>
+ <p class="fine" data-i="demo"></p>
+</section>
+<!-- PROYECTO -->
+<section class="view" id="proj">
+ <div class="sec" style="margin-top:0"><h2 class="h" id="ptl"></h2><span class="pill work" id="pp"><i></i><b id="ppt"></b></span></div>
+ <div class="proj">
+  <div class="pane chat">
+   <div class="msgs" id="msgs" aria-live="polite"></div>
+   <form class="say" id="say"><input id="sin" data-p="ph" autocomplete="off"><button class="btn" data-i="send"></button></form>
+  </div>
+  <div class="pane">
+   <div class="topb"><div class="seg" role="group" aria-label="Modo"><button aria-pressed="true" data-m="auto" data-i="m1"></button><button aria-pressed="false" data-m="steps" data-i="m2"></button><button aria-pressed="false" data-m="precise" data-i="m3"></button></div>
+    <div style="display:flex;gap:6px"><button class="btn g sm" id="pb"></button><button class="btn g sm" id="cb" data-i="cancel"></button></div></div>
+   <p class="soft" id="mt" style="padding:10px 14px 0;font-size:14px"></p>
+   <div class="tl" id="tl"><div class="row"><b>V1</b><div class="lane t" id="lv"></div></div><div class="row"><b>A1</b><div class="lane a" id="la"></div></div><div class="row"><b>B-roll</b><div class="lane" id="lb"></div></div><i class="rz" id="rz"><span class="rt mono" id="rt"></span></i></div>
+   <ol class="steps" id="steps"></ol>
+   <div class="est"><span data-i="est"></span><span data-i="float"></span></div>
+   <button class="btn" id="ap" style="margin:0 14px 14px" disabled data-i="approve"></button>
+   <div class="stamp" id="stamp" data-i="stamp"></div>
+  </div>
+ </div>
+</section>
+<!-- ESTILOS -->
+<section class="view" id="sty">
+ <div class="sec" style="margin-top:0"><h2 class="h" data-i="n3"></h2><button class="btn sm" data-go="news" data-i="newst"></button></div>
+ <div class="split">
+  <div class="grid" id="sgrid"></div>
+  <div class="pane rules" id="rules"></div>
+ </div>
+</section>
+<!-- MARKETPLACE -->
+<section class="view" id="mkt">
+ <div class="sec" style="margin-top:0"><h2 class="h" data-i="n4"></h2></div>
+ <div class="sr"><input id="q" data-p="search" type="search" style="flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:11px;color:var(--ink);font:16px var(--ft)"></div>
+ <div class="chp" id="chp"></div>
+ <div class="grid" id="mgrid"></div>
+ <p class="fine" data-i="mfine"></p>
+</section>
+<!-- PLANES -->
+<section class="view" id="pln">
+ <div class="sec" style="margin-top:0"><h2 class="h" data-i="n5"></h2><div class="seg"><button aria-pressed="true" data-b="m" data-i="mo"></button><button aria-pressed="false" data-b="y" data-i="yr"></button></div></div>
+ <div class="plans" id="plans"></div>
+ <p class="fine" data-i="pfine"></p>
+</section>
+<!-- NUEVO PROYECTO -->
+<section class="view" id="newp">
+ <div class="sec" style="margin-top:0"><h2 class="h" data-i="np"></h2><button class="btn g sm" data-go="home" data-i="back"></button></div>
+ <div class="split">
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+   <div class="pane fm"><label class="lb" for="pnm" data-i="pnm"></label><input class="in" id="pnm" data-p="pnph" autocomplete="off">
+    <span class="lb" style="margin-top:6px" data-i="how"></span><div class="seg" role="group" style="width:fit-content"><button aria-pressed="true" data-pm="vid" data-i="how1"></button><button aria-pressed="false" data-pm="dv" data-i="how2"></button></div><p class="soft" id="howd" style="font-size:13px"></p>
+    <label class="lb" for="psty" style="margin-top:6px" data-i="sl"></label><select class="in" id="psty"></select></div>
+   <div class="gz" id="pz"></div>
+   <div class="pane fm"><label class="lb" for="pxi" data-i="xin"></label><textarea class="in" id="pxi" rows="3" data-p="xph"></textarea></div>
+  </div>
+  <aside class="pane rules" id="pck"></aside>
+ </div>
+</section>
+<!-- NUEVO ESTILO -->
+<section class="view" id="news">
+ <div class="sec" style="margin-top:0"><h2 class="h" data-i="ns"></h2><button class="btn g sm" data-go="sty" data-i="back"></button></div>
+ <div class="split">
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+   <div class="pane fm"><label class="lb" for="snm" data-i="snm"></label><input class="in" id="snm" data-p="snph" autocomplete="off"><button class="btn g sm" id="ssug" style="display:none;width:fit-content"></button>
+    <label class="lb" for="sdesc" style="margin-top:6px" data-i="sdesc"></label><input class="in" id="sdesc" data-p="sdph" autocomplete="off">
+    <span class="lb" style="margin-top:6px" data-i="cov"></span><div class="cvs" id="scov"></div></div>
+   <div class="pane fm"><label class="lb" for="sii" data-i="ins"></label><p class="soft" style="font-size:13px" data-i="insd"></p><div class="lk"><input class="in" id="sii" data-p="insph" autocomplete="off"><button class="btn sm" id="sia" data-i="insadd"></button></div><ul class="fl" id="sil"></ul></div>
+   <div><h2 class="h" style="font-size:1.8rem" data-i="refs"></h2><p class="soft" style="margin:6px 0 12px;font-size:14px" data-i="refd"></p><div class="gz" id="sz"></div></div>
+   <div><h2 class="h" style="font-size:1.8rem" data-i="res"></h2><p class="soft" style="margin:6px 0 12px;font-size:14px" data-i="resd"></p><div class="gz" id="sz2"></div></div>
+  </div>
+  <aside class="pane rules" id="sck"></aside>
+ </div>
+</section>
+</main>
+<script src="/app/app.js" defer></script>
+<script src="/app/preview.js" defer></script>
+</body></html>
