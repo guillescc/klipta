@@ -1,0 +1,5 @@
+[
+  { "id": "terms", "title": "Términos y condiciones", "file": "terms.md", "required": true },
+  { "id": "privacy", "title": "Política de privacidad", "file": "privacy.md", "required": true },
+  { "id": "cookies", "title": "Política de cookies", "file": "cookies.md", "required": false }
+]

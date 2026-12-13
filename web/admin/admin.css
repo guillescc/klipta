@@ -73,3 +73,11 @@ td.nw{white-space:nowrap;font-family:var(--fm);font-size:12.5px;color:var(--soft
 .msg{min-height:1.3em;font-size:14px;color:var(--accent)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;z-index:60;max-width:calc(100vw - 32px)}
 @media (max-width:560px){.dur{grid-template-columns:1fr 1fr 1fr}}
+
+/* correos */
+.mailform{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.mailform label{font:600 13px/1 var(--font-t,system-ui);color:var(--ink-soft,#a79b8c);margin-top:6px}
+.mailform input,.mailform textarea{background:var(--surface,#171310);border:1px solid var(--line,rgba(241,234,223,.14));border-radius:6px;padding:12px;color:var(--ink,#f1eadf);font:15px/1.5 var(--font-t,system-ui);width:100%;resize:vertical}
+.prog{margin:14px 0}.bar{height:8px;background:var(--line,rgba(241,234,223,.14));border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent,#ff4a2e);transition:width .3s}
+h2.sub{font:700 16px/1 var(--font-t,system-ui);margin:26px 0 8px}

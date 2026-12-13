@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/assets/brand/klipta-app-icon-1024.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="/assets/landing.css">
+<link rel="stylesheet" href="/assets/legal.css">
 </head>
 <body>
 <nav class="rule" aria-label="Capítulos">
@@ -21,6 +22,7 @@
       <i class="ph" id="ph"></i>
     </div>
     <span class="cur" id="curName">Inicio</span>
+    <a class="loginlink" id="loginLink" href="/">Ingresar</a>
     <a class="btn sm" href="#cierre" data-cta>Entrar a la lista de espera</a>
   </div>
 </nav>
@@ -202,6 +204,10 @@
           <input id="email" type="email" required placeholder="tu@email.com" autocomplete="email">
           <input class="hp" id="website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="btn" type="submit">Entrar a la lista de espera</button>
+          <div class="consent">
+            <input id="consent" type="checkbox" required>
+            <label for="consent">Acepto los <a href="/legal/terms" data-legal="terms">Términos y condiciones</a> y la <a href="/legal/privacy" data-legal="privacy">Política de privacidad</a>.</label>
+          </div>
         </form>
         <p class="formmsg" id="wlMsg" aria-live="polite"></p>
         <p class="fine" id="wlFine">Usamos tu email solo para avisarte cuando abramos. Podés darte de baja desde ese mensaje.</p>
@@ -217,9 +223,10 @@
         <div class="stamp" id="stamp">Aprobado por vos</div>
       </div>
     </div>
-    <div class="foot"><p>La edición final siempre la aprobás vos. Empezamos en Windows con DaVinci Resolve gratuito y Studio. macOS y Linux vienen después.</p><p class="mono">KLIPTA studio</p></div>
+    <div class="foot"><p>La edición final siempre la aprobás vos. Empezamos en Windows con DaVinci Resolve gratuito y Studio. macOS y Linux vienen después.</p><p class="mono">KLIPTA studio</p><nav class="legal-links" aria-label="Legal"><a href="/legal/terms" data-legal="terms">Términos</a><a href="/legal/privacy" data-legal="privacy">Privacidad</a><a href="/legal/cookies" data-legal="cookies">Cookies</a></nav></div>
   </div>
 </section>
+<script src="/assets/legal.js" defer></script>
 <script src="/assets/landing.js" defer></script>
 </body>
 </html>

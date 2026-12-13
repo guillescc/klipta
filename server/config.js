@@ -74,6 +74,9 @@ export function loadConfig(env = process.env, overrides = {}) {
     forceHttps: toBool(env.FORCE_HTTPS, isProd),
     mainHost,
     waitlistHost,
+    // Correos con permiso de administrador (cuenta verificada + 2FA propio). Solo estos pueden activar el panel.
+    adminEmails: toList(env.ADMIN_EMAILS).map((e) => e.toLowerCase()),
+    google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : null,
     // Orígenes para enlaces de emails. En desarrollo no hay https ni puerto fijo: el servidor arma las redirecciones con el puerto del pedido.
     mainOrigin: isProd ? `https://${mainHost}` : `http://${mainHost}:${toInt(env.PORT, 3000)}`,
     waitlistOrigin: isProd ? `https://${waitlistHost}` : `http://${waitlistHost}:${toInt(env.PORT, 3000)}`,

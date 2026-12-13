@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi cuenta · KLIPTA studio</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/brand/klipta-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist:wght@300..700&display=swap">
+<link rel="stylesheet" href="/assets/account.css">
+<link rel="stylesheet" href="/assets/legal.css">
+</head>
+<body>
+<main class="acc">
+  <a class="brand" href="/"><img src="/assets/brand/klipta-symbol.svg" alt="" width="34" height="28"><span>KLIPTA <small>studio</small></span></a>
+  <h1>Mi cuenta</h1>
+  <p class="lead" id="who">Cargando…</p>
+
+  <section id="plain" hidden>
+    <p>Tu cuenta está creada. Todavía no tiene acceso a la app: te avisamos por email cuando abramos.</p>
+  </section>
+
+  <section id="verify" hidden>
+    <p>Tu correo tiene permiso de administrador. Para entrar a la app y al panel, ingresá el código de 6 dígitos de tu app de autenticación.</p>
+    <form id="fVerify" novalidate>
+      <label for="vCode">Código</label>
+      <input id="vCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
+      <p class="msg" id="vMsg" role="alert"></p>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section id="enroll" hidden>
+    <p>Tu correo tiene permiso de administrador, pero todavía no configuraste el segundo factor. Es obligatorio: lo hacés una sola vez.</p>
+    <button class="btn" id="eStart" type="button">Configurar mi app de autenticación</button>
+    <div id="eBox" hidden>
+      <ol class="steps">
+        <li>Abrí tu app de autenticación (Google Authenticator, Authy, 1Password…) y agregá una cuenta nueva.</li>
+        <li>Escaneá el enlace o ingresá esta clave a mano: <code id="eSecret" class="sec"></code> <a id="eUri" href="#">Abrir en la app</a></li>
+        <li>Escribí el código de 6 dígitos que muestra:</li>
+      </ol>
+      <form id="fEnroll" novalidate>
+        <label for="eCode">Código</label>
+        <input id="eCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*">
+        <p class="msg" id="eMsg" role="alert"></p>
+        <button class="btn" type="submit">Confirmar y entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="active" hidden>
+    <p>Tenés acceso de administrador.</p>
+    <div class="row"><a class="btn" href="/">Ir a la app</a><a class="btn g" href="/admin">Panel de administración</a></div>
+  </section>
+
+  <div class="row"><button class="btn g" id="logout" type="button" hidden>Cerrar sesión</button></div>
+  <nav class="legal-links" aria-label="Legal"><a href="/legal/terms" data-legal="terms">Términos</a><a href="/legal/privacy" data-legal="privacy">Privacidad</a><a href="/legal/cookies" data-legal="cookies">Cookies</a></nav>
+</main>
+<script src="/assets/legal.js" defer></script>
+<script src="/assets/cuenta.js" defer></script>
+</body>
+</html>

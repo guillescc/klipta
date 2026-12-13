@@ -11,7 +11,7 @@ const limit = (limiter, { name, windowMs, max, perIp = true, mac }) => async (re
   return next();
 };
 
-export function publicRouter({ config, db, launch, sessions, clock, limiter, urls }) {
+export function publicRouter({ config, db, launch, sessions, clock, limiter, urls, legal }) {
   const r = express.Router();
   const mac = config.keys.mac;
   const perIp = limit(limiter, { name: 'wl-ip', windowMs: 15 * 60_000, max: config.limits.waitlistPerWindow, mac });
@@ -43,8 +43,10 @@ export function publicRouter({ config, db, launch, sessions, clock, limiter, url
     if (typeof body.website === 'string' && body.website.length > 0) return res.json({ ok: true });
     const email = normalizeEmail(body.email);
     if (!email) return res.status(400).json({ error: 'invalid_email', message: 'Revisá el email. Falta algo para que sea válido.' });
+    // Hay que haber aceptado los textos legales obligatorios. Se guarda qué versión se aceptó y cuándo.
+    if (body.consent !== true) return res.status(400).json({ error: 'consent_required', message: 'Para anotarte tenés que aceptar los Términos y la Política de privacidad.' });
     // La respuesta es idéntica si el email ya estaba: no se puede averiguar quién está en la lista.
-    await db.run('INSERT INTO waitlist (email, token, created_at, ip_hash) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING', [email, randomToken(32), clock(), hmacHex(mac, req.ip || '')]);
+    await db.run('INSERT INTO waitlist (email, token, created_at, ip_hash, consent_version, consent_at) VALUES ($1, $2, $3, $4, $5, $3) ON CONFLICT DO NOTHING', [email, randomToken(32), clock(), hmacHex(mac, req.ip || ''), legal.consentVersion()]);
     return res.json({ ok: true });
   });
 

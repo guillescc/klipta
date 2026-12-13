@@ -133,44 +133,15 @@ describe('administración de la lista, exportación y avisos', () => {
     }
   });
 
-  test('aviso de lanzamiento: exige SMTP, página abierta y 2FA; marca avisados; baja con enlace', async () => {
-    const mailer = createMailer({ smtpUrl: 'json', publicUrl: 'http://127.0.0.1', mailFrom: 'KLIPTA <no-reply@example.com>' });
-    const s = await start({ config: { smtpUrl: 'json', publicUrl: 'http://127.0.0.1' }, mailer });
+  test('baja con el enlace del correo', async () => {
+    const s = await start();
     try {
       for (const email of ['uno@example.com', 'dos@example.com']) await s.req('/api/waitlist', { method: 'POST', json: { email } });
-      const { cookie, csrf } = await s.session();
-      const base = { method: 'POST', cookie, csrf };
-
-      assert.equal((await s.req('/api/admin/waitlist/notify', { ...base, json: { code: s.code() } })).status, 409); // todavía cerrado
-
-      s.advance(31_000);
-      assert.equal((await s.req('/api/admin/launch', { ...base, json: { action: 'unlock_now', code: s.code() } })).status, 200);
-
-      s.advance(31_000);
-      assert.equal((await s.req('/api/admin/waitlist/notify', { ...base, json: { code: '000000' } })).status, 403);
-      const sent = await s.req('/api/admin/waitlist/notify', { ...base, json: { code: s.code() } });
-      assert.equal(sent.status, 200, sent.text);
-      assert.deepEqual(sent.body, { sent: 2, failed: 0, remaining: 0 });
-      assert.equal((await s.db.one('SELECT COUNT(*)::int n FROM waitlist WHERE notified_at IS NOT NULL')).n, 2);
-
-      // baja con el enlace del mail
       const token = (await s.db.one("SELECT token FROM waitlist WHERE email = 'uno@example.com'")).token;
       assert.equal((await s.req('/unsubscribe/' + token)).status, 200);
       assert.equal((await s.req('/api/waitlist/unsubscribe', { method: 'POST', json: { token: 'corto' } })).status, 400);
       assert.equal((await s.req('/api/waitlist/unsubscribe', { method: 'POST', json: { token } })).status, 200);
       assert.equal((await s.db.one('SELECT COUNT(*)::int n FROM waitlist')).n, 1);
-    } finally {
-      await s.close();
-    }
-  });
-
-  test('sin SMTP el botón de avisar responde 409', async () => {
-    const s = await start();
-    try {
-      const { cookie, csrf } = await s.session();
-      const r = await s.req('/api/admin/waitlist/notify', { method: 'POST', cookie, csrf, json: { code: s.code() } });
-      assert.equal(r.status, 409);
-      assert.equal(r.body.error, 'mail_not_configured');
     } finally {
       await s.close();
     }

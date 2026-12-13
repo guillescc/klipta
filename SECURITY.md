@@ -8,6 +8,8 @@
 - **Sesiones**: token aleatorio guardado como hash, cookie HttpOnly + SameSite=Strict (+ `__Host-` y Secure en producción), 30 min de inactividad, 8 h máximo, 5 sesiones por admin.
 - **Acciones críticas** (cambiar el lanzamiento, enviar avisos): código 2FA nuevo de un solo uso, token CSRF, verificación de origen y registro de auditoría.
 - **Cabeceras**: CSP estricta sin scripts inline, HSTS, `frame-ancestors 'none'`, lista de Hosts permitidos, `no-store` en páginas protegidas.
+- **Cuentas**: contraseñas con scrypt, correo confirmado por enlace de un solo uso (guardado como hash), respuestas idénticas exista o no la cuenta, bloqueo por cuenta y por IP, sesiones con cookie SameSite=Strict y CSRF. Con Google (código + PKCE, state y nonce cifrados en cookie) se valida emisor, destinatario, vencimiento, nonce y correo verificado; si Google confirma un correo que alguien registró antes con contraseña sin confirmar, esa contraseña se anula.
+- **Acceso a la app**: una cuenta común no tiene ninguno. Solo un correo de `ADMIN_EMAILS`, confirmado y con 2FA (TOTP, de un solo uso) obtiene sesión de administrador. La lista de correos vive en variables de entorno, no en el repo.
 - **Lista de espera**: validación estricta, IP guardada solo como HMAC, exportación CSV con neutralización de fórmulas, baja por enlace con token.
 
 ## Recomendado
@@ -22,8 +24,9 @@
 - La IP del visitante se toma de la cabecera que Netlify agrega (`x-nf-client-connection-ip`); `X-Forwarded-For` se ignora.
 - Un atacante puede bloquear temporalmente tu usuario con intentos fallidos. La allowlist de IP lo evita.
 - Sin doble confirmación de email en la lista de espera.
-- Los avisos salen en lotes de 50 por vez (límite de tiempo de las funciones): repetí la acción hasta que no queden pendientes.
-- La app no tiene cuentas de usuarios finales todavía.
+- Los correos a la lista salen en lotes de 50 (límite de tiempo de las funciones); el panel sigue solo y una función programada termina lo pendiente.
+- Las cuentas comunes todavía no hacen nada dentro de la app y no hay recuperación de contraseña.
+- La primera vez, quien controle el correo de `ADMIN_EMAILS` crea el 2FA. Protegé esa casilla (y su cuenta de Google) con verificación en dos pasos.
 - SMTP y el despliegue en Netlify no se probaron contra servicios reales desde el entorno de desarrollo.
 - Si perdés `DATA_KEY`, los 2FA guardados no se pueden recuperar (se recrean con `reset`).
 

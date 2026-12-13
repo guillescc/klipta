@@ -10,12 +10,12 @@ export const PASSWORD = 'correct-horse-battery-staple-9';
 export const APP_MARKER = 'klipta-app-bundle';
 
 /** Levanta un servidor real en un puerto libre con base en memoria y reloj controlable. */
-export async function start({ config: over = {}, mailer = null, admin = true } = {}) {
+export async function start({ config: over = {}, mailer = null, admin = true, env = {}, fetchImpl } = {}) {
   const t = { now: Date.UTC(2026, 0, 1, 12, 0, 0) };
   const clock = () => t.now;
-  const config = loadConfig({ NODE_ENV: 'test' }, { scrypt: { N: 2 ** 10, r: 8, p: 1 }, ...over });
+  const config = loadConfig({ NODE_ENV: 'test', ...env }, { scrypt: { N: 2 ** 10, r: 8, p: 1 }, ...over });
   const db = openDb('memory');
-  const app = createApp({ config, db, clock, mailer });
+  const app = createApp({ config, db, clock, mailer, fetchImpl });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -29,6 +29,8 @@ export async function start({ config: over = {}, mailer = null, admin = true } =
     if (cookie) h.cookie = cookie;
     if (csrf) h['x-csrf-token'] = csrf;
     if (method !== 'GET' && method !== 'HEAD' && origin) h.origin = origin;
+    // La lista de espera exige aceptar lo legal: los tests lo aceptan salvo que digan lo contrario.
+    if (path === '/api/waitlist' && json && typeof json === 'object' && !('consent' in json)) json = { ...json, consent: true };
     if (json !== undefined) h['content-type'] = 'application/json';
     const r = await fetch(base + path, { method, headers: h, body: json !== undefined ? JSON.stringify(json) : undefined, redirect: 'manual' });
     const text = await r.text();

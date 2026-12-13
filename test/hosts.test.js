@@ -46,7 +46,7 @@ describe('dos dominios: sitio completo y subdominio de lista de espera', () => {
   });
 
   test('anotarse desde el subdominio guarda el email en la base', async () => {
-    const r = await call(WL, '/api/waitlist', { method: 'POST', json: { email: 'Persona@Example.com' } });
+    const r = await call(WL, '/api/waitlist', { method: 'POST', json: { email: 'Persona@Example.com', consent: true } });
     assert.equal(r.status, 200, r.text);
     const row = await s.db.one("SELECT email, created_at FROM waitlist WHERE email = 'persona@example.com'");
     assert.ok(row, 'el email no quedó guardado');

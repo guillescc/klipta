@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ingresar · KLIPTA studio</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/brand/klipta-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist:wght@300..700&display=swap">
+<link rel="stylesheet" href="/assets/account.css">
+<link rel="stylesheet" href="/assets/legal.css">
+</head>
+<body>
+<main class="acc">
+  <a class="brand" href="/"><img src="/assets/brand/klipta-symbol.svg" alt="" width="34" height="28"><span>KLIPTA <small>studio</small></span></a>
+  <h1>Tu cuenta</h1>
+  <p class="lead">Creá una cuenta o ingresá. Por ahora la cuenta no da acceso a la app: la app se abre al público cuando lo decidamos.</p>
+
+  <p class="note" id="note" hidden role="status"></p>
+
+  <div class="consent">
+    <input id="consent" type="checkbox">
+    <label for="consent">Acepto los <a href="/legal/terms" data-legal="terms">Términos y condiciones</a> y la <a href="/legal/privacy" data-legal="privacy">Política de privacidad</a>.</label>
+  </div>
+
+  <a class="gbtn" id="google" href="/auth/google/start?consent=1" hidden aria-disabled="true">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+    Continuar con Google
+  </a>
+  <p class="or" id="or" hidden><span>o con tu email</span></p>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" aria-selected="true" data-t="login">Ingresar</button>
+    <button type="button" role="tab" aria-selected="false" data-t="signup">Crear cuenta</button>
+  </div>
+
+  <form id="fLogin" novalidate>
+    <label for="lEmail">Email</label>
+    <input id="lEmail" type="email" autocomplete="email" required>
+    <label for="lPass">Contraseña</label>
+    <input id="lPass" type="password" autocomplete="current-password" required>
+    <p class="msg" id="lMsg" role="alert"></p>
+    <button class="btn" type="submit">Ingresar</button>
+  </form>
+
+  <form id="fSignup" novalidate hidden>
+    <label for="sEmail">Email</label>
+    <input id="sEmail" type="email" autocomplete="email" required>
+    <label for="sPass">Contraseña (14 caracteres o más)</label>
+    <input id="sPass" type="password" autocomplete="new-password" minlength="14" required>
+    <p class="msg" id="sMsg" role="alert"></p>
+    <button class="btn" type="submit">Crear cuenta</button>
+  </form>
+
+  <nav class="legal-links" aria-label="Legal"><a href="/legal/terms" data-legal="terms">Términos</a><a href="/legal/privacy" data-legal="privacy">Privacidad</a><a href="/legal/cookies" data-legal="cookies">Cookies</a></nav>
+</main>
+<script src="/assets/legal.js" defer></script>
+<script src="/assets/login.js" defer></script>
+</body>
+</html>

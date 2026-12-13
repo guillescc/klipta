@@ -24,6 +24,7 @@
   <div class="tabs" role="tablist" aria-label="Secciones">
     <button role="tab" aria-selected="true" data-tab="launch" type="button">Lanzamiento</button>
     <button role="tab" aria-selected="false" data-tab="waitlist" type="button">Lista de espera</button>
+    <button role="tab" aria-selected="false" data-tab="mail" type="button">Correos</button>
     <button role="tab" aria-selected="false" data-tab="security" type="button">Seguridad</button>
   </div>
 
@@ -74,9 +75,7 @@
       <span class="pill warn"><i></i><b id="wPending">0</b>&nbsp;sin avisar</span>
       <span class="grow"></span>
       <a class="btn g sm" href="/api/admin/waitlist.csv" download>Exportar CSV</a>
-      <button class="btn sm" id="btnNotify" type="button">Avisar del lanzamiento</button>
     </div>
-    <p class="soft sm" id="notifyNote"></p>
     <label class="search" for="q"><span class="sr">Buscar email</span><input id="q" type="search" placeholder="Buscar email" maxlength="100" autocomplete="off"></label>
     <div class="tbl"><table>
       <thead><tr><th>Email</th><th>Anotado</th><th>Aviso</th><th></th></tr></thead>
@@ -87,6 +86,32 @@
       <span class="soft mono sm" id="pageInfo"></span>
       <button class="btn g sm" id="next" type="button">Siguiente</button>
     </div>
+  </section>
+
+  <!-- CORREOS -->
+  <section id="tab-mail" class="panel" hidden>
+    <p class="soft sm" id="mailNote"></p>
+    <form id="mailForm" class="mailform" novalidate>
+      <label for="mSubject">Asunto</label>
+      <input id="mSubject" type="text" maxlength="150" autocomplete="off" placeholder="Ya podés entrar a KLIPTA studio">
+      <label for="mBody">Mensaje</label>
+      <textarea id="mBody" rows="9" maxlength="5000" placeholder="Escribí el mensaje. Cada correo lleva al final un enlace para darse de baja."></textarea>
+      <div class="row">
+        <button class="btn g sm" id="mTemplate" type="button">Usar texto de aviso de lanzamiento</button>
+        <span class="grow"></span>
+        <span class="soft mono sm" id="mCount"></span>
+        <button class="btn" id="mSend" type="submit">Enviar a toda la lista</button>
+      </div>
+    </form>
+    <div class="prog" id="mProg" hidden>
+      <div class="bar"><i id="mBar"></i></div>
+      <p class="soft sm" id="mProgTxt" aria-live="polite"></p>
+    </div>
+    <h2 class="sub">Envíos anteriores</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Fecha</th><th>Asunto</th><th>Enviados</th><th>Fallidos</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="mBody"></tbody>
+    </table></div>
   </section>
 
   <!-- SEGURIDAD -->

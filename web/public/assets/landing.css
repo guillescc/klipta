@@ -238,3 +238,13 @@ section.plain{position:relative;padding-block:clamp(72px,12vw,150px)}
   .cap{display:none}.cap:last-child{display:block;opacity:1;transform:none}
   .rec,.curs,.stat i{animation:none}
 }
+
+/* acceso y legal en la lista de espera */
+.loginlink{font:500 13px/1 var(--font-t);color:var(--ink-soft);text-decoration:none;padding:9px 10px;white-space:nowrap}
+.loginlink:hover{color:var(--ink)}
+.consent{flex-basis:100%;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink-soft)}
+.consent input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px;flex:none}
+.consent a{color:var(--ink)}
+.legal-links{display:flex;gap:16px;flex-wrap:wrap}
+.legal-links a{font-size:13px;color:var(--ink-soft)}
+@media (max-width:760px){.loginlink{display:none}}

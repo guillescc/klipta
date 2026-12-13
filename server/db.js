@@ -56,6 +56,61 @@ const SCHEMA = [
   )`,
 ];
 
+// Migraciones posteriores. Cada una es idempotente; el número queda en settings.schema_version.
+const MIGRATIONS = [
+  // 2: consentimiento legal, cuentas de usuario, envíos de correo
+  [
+    `ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS consent_version TEXT`,
+    `ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS consent_at DOUBLE PRECISION`,
+    `ALTER TABLE admins ADD COLUMN IF NOT EXISTS email TEXT`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS admins_email_ci ON admins (lower(email)) WHERE email IS NOT NULL`,
+    `CREATE TABLE IF NOT EXISTS users (
+      id             INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      email          TEXT NOT NULL,
+      email_verified INTEGER NOT NULL DEFAULT 0,
+      pass_hash      TEXT,
+      google_sub     TEXT,
+      consent_version TEXT,
+      consent_at     DOUBLE PRECISION,
+      created_at     DOUBLE PRECISION NOT NULL,
+      last_login_at  DOUBLE PRECISION
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS users_email_ci ON users (lower(email))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users (google_sub) WHERE google_sub IS NOT NULL`,
+    `CREATE TABLE IF NOT EXISTS user_sessions (
+      id         TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      csrf       TEXT NOT NULL,
+      created_at DOUBLE PRECISION NOT NULL,
+      last_seen  DOUBLE PRECISION NOT NULL,
+      expires_at DOUBLE PRECISION NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS email_tokens (
+      token_hash TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind       TEXT NOT NULL,
+      expires_at DOUBLE PRECISION NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS campaigns (
+      id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      subject     TEXT NOT NULL,
+      body        TEXT NOT NULL,
+      max_wl_id   INTEGER NOT NULL,
+      status      TEXT NOT NULL DEFAULT 'sending',
+      created_by  TEXT,
+      created_at  DOUBLE PRECISION NOT NULL,
+      finished_at DOUBLE PRECISION
+    )`,
+    `CREATE TABLE IF NOT EXISTS campaign_sends (
+      campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      waitlist_id INTEGER NOT NULL,
+      status      TEXT NOT NULL,
+      claimed_at  DOUBLE PRECISION NOT NULL,
+      PRIMARY KEY (campaign_id, waitlist_id)
+    )`,
+  ],
+];
+
 /**
  * Devuelve un objeto con:
  *   query(sql, params) -> { rows, rowCount }
@@ -96,20 +151,35 @@ export function openDb(target = 'memory') {
   }
 
   const query = async (text, params) => (await exec)(text, params);
-  const ready = (async () => {
+  const init = async () => {
     const check = await query("SELECT to_regclass('public.lockouts') AS t", []);
-    if (check.rows[0]?.t) return;
-    for (const stmt of SCHEMA) await query(stmt, []);
-  })();
+    if (!check.rows[0]?.t) for (const stmt of SCHEMA) await query(stmt, []);
+    const cur = await query("SELECT value FROM settings WHERE key = 'schema_version'", []);
+    let version = cur.rows[0] ? Number(cur.rows[0].value) : 1;
+    for (let v = version + 1; v <= MIGRATIONS.length + 1; v++) {
+      for (const stmt of MIGRATIONS[v - 2]) await query(stmt, []);
+      await query("INSERT INTO settings (key, value) VALUES ('schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [String(v)]);
+    }
+  };
+  let ready = init();
   // Evita "unhandled rejection" si nadie espera todavía; el error vuelve a salir al primer uso.
   ready.catch(() => {});
 
   const wrapped = async (text, params) => {
-    await ready;
+    try {
+      await ready;
+    } catch {
+      // Un arranque fallido (por ejemplo dos instancias migrando a la vez) no deja la instancia rota: se reintenta.
+      ready = init();
+      ready.catch(() => {});
+      await ready;
+    }
     return query(text, params);
   };
   return {
-    ready,
+    get ready() {
+      return ready;
+    },
     query: wrapped,
     one: async (text, params) => (await wrapped(text, params)).rows[0],
     all: async (text, params) => (await wrapped(text, params)).rows,

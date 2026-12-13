@@ -8,8 +8,8 @@ Hay dos dominios sobre el mismo sitio:
 
 | Dominio | Qué muestra |
 |---|---|
-| **Principal** (`tudominio.com`) | La página completa (la app). Si no sos admin y todavía no se abrió, te redirige **al instante** a la lista de espera. También aloja `/admin`. |
-| **Subdominio** (`espera.tudominio.com`) | Solo la lista de espera. No tiene panel, ni app, ni API de administración. Cuando se abre al público, redirige al dominio principal. |
+| **Principal** (`tudominio.com`) | La página completa (la app). Si no sos admin y todavía no se abrió, te redirige **al instante** a la lista de espera. También aloja `/admin`, `/login` y `/cuenta`. |
+| **Subdominio** (`waitlist.tudominio.com`) | Solo la lista de espera. No tiene panel, ni app, ni API de administración. Tiene un enlace «Ingresar» hacia `tudominio.com/login`. Cuando se abre al público, redirige al dominio principal. |
 
 - Antes del lanzamiento el público no puede ver nada del dominio principal. Sus archivos (`/app/*`) devuelven 404. Lo decide el servidor en cada pedido con su propio reloj.
 - Los administradores entran siempre al dominio principal, esté abierto o no (después de iniciar sesión en `/admin/login`).
@@ -20,6 +20,8 @@ Hay dos dominios sobre el mismo sitio:
 
 ```
 web/public/          Estáticos compartidos: estilos, marca, login admin, baja de la lista
+web/auth/            Páginas de ingreso (/login) y cuenta (/cuenta)
+web/legal/           Textos legales en Markdown (ver «Parte legal»)
 web/waitlist/        Página de la lista de espera (la sirve la función en el subdominio)
 web/app/             App KLIPTA (NO se publica como estático: viaja dentro de la función, detrás del bloqueo)
 web/admin/           Panel de administración (ídem, solo con sesión admin)
@@ -34,11 +36,13 @@ netlify.toml         Publicación, rutas hacia la función y cabeceras de seguri
 
 1. **Importar el repo.** Netlify → Add new site → Import an existing project → GitHub → `klipta`. La configuración sale de `netlify.toml`; no hay que cambiar nada del build.
 2. **Base de datos.** En el sitio, activá **Netlify DB** (Postgres). Netlify define `NETLIFY_DATABASE_URL` solo. También sirve cualquier Postgres si cargás su URL como `DATABASE_URL`.
-3. **Dominios.** En Domain management agregá `tudominio.com` como dominio principal y `espera.tudominio.com` como dominio adicional del mismo sitio, y seguí las instrucciones de DNS de Netlify. (Hace falta un dominio propio: con solo `xxx.netlify.app` no hay forma de tener dos dominios.)
+3. **Dominios.** En Domain management agregá `tudominio.com` como dominio principal y `waitlist.tudominio.com` como dominio adicional del mismo sitio, y seguí las instrucciones de DNS de Netlify. (Hace falta un dominio propio: con solo `xxx.netlify.app` no hay forma de tener dos dominios.)
 4. **Variables de entorno** (Site configuration → Environment variables):
-   - `MAIN_HOST`: `tudominio.com` y `WAITLIST_HOST`: `espera.tudominio.com` (sin `https://`).
+   - `MAIN_HOST`: `tudominio.com` y `WAITLIST_HOST`: `waitlist.tudominio.com` (sin `https://`).
    - `DATA_KEY`: generala en tu computadora con `npm run gen:key`. Guardala en un gestor de contraseñas; si la perdés, los 2FA de los admins no se pueden descifrar y hay que recrearlos con `reset`.
-   - Opcionales: `ALLOWED_HOSTS` (hosts extra), `SMTP_URL`, `MAIL_FROM`, `ADMIN_IP_ALLOWLIST`.
+   - `ADMIN_EMAILS`: tu correo (`guilleschnell47@gmail.com`). Es el único que puede tener acceso a la app y al panel. Varios se separan con coma.
+   - `SMTP_URL` y `MAIL_FROM`: necesarios para mandar correos a la lista y los de confirmación de cuenta (ver «Correos»).
+   - Opcionales: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver «Cuentas y acceso»), `ALLOWED_HOSTS`, `ADMIN_IP_ALLOWLIST`.
 5. **Deploy.** Sin las variables obligatorias la función responde "Servicio no configurado" en vez de arrancar de forma insegura (el motivo queda en los logs de la función).
 6. **Crear tu admin** (una sola vez, desde tu computadora, no hay ruta web para esto):
    ```bash
@@ -51,6 +55,28 @@ netlify.toml         Publicación, rutas hacia la función y cabeceras de seguri
 7. Entrá a `https://tudominio.com/admin/login`. Programás o abrís el lanzamiento desde el panel.
 
 Conviene que las variables sean solo del contexto "Production" para que los deploy previews no usen la base real.
+
+## Correos a la lista de espera
+
+En el panel, pestaña **Correos**: escribís asunto y mensaje, ingresás un código 2FA y se envía a toda la lista (de a 50, con una barra de progreso). Cada correo lleva el enlace para darse de baja. Si cerrás la pestaña, una función programada (`send-queue`, cada 5 minutos) termina el envío. Un correo nunca se manda dos veces a la misma persona. Necesita `SMTP_URL` (Resend, Brevo, Mailgun, etc. ofrecen SMTP) y `MAIL_FROM` con un remitente verificado en ese proveedor.
+
+## Cuentas y acceso
+
+- `tudominio.com/login`: crear cuenta o ingresar con **email y contraseña** (se confirma por un enlace al correo) o con **Google**.
+- Una cuenta común **no da acceso a la app**: solo ve su página `/cuenta`.
+- El correo de `ADMIN_EMAILS`, ya confirmado, puede activar el acceso: la primera vez crea su 2FA en `/cuenta` (escanea un QR en su app de autenticación) y desde entonces entra con un código de 6 dígitos. Sin ese código nadie obtiene permisos de administrador, aunque tenga la contraseña o la cuenta de Google. El ingreso `/admin/login` por CLI sigue funcionando.
+- **Google**: en Google Cloud Console → APIs y servicios → Credenciales → ID de cliente OAuth (aplicación web). Origen autorizado: `https://tudominio.com`. URI de redirección: `https://tudominio.com/auth/google/callback`. Cargá `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en Netlify. Sin esas variables el botón no aparece.
+- Todavía no hay «olvidé mi contraseña»; con Google no hace falta.
+
+## Parte legal
+
+La estructura está lista y los textos son marcadores provisionales:
+
+- `web/legal/terms.md`, `privacy.md` y `cookies.md` (la lista está en `web/legal/docs.json`).
+- Se muestran en páginas (`/legal/terms`, …) y en ventanas emergentes desde los enlaces de la lista de espera, el registro y el pie.
+- La lista de espera y el registro exigen tildar la aceptación; se guarda la versión aceptada y la fecha.
+
+Para cargarlos: reemplazá el contenido de cada `.md` y **borrá la línea `<!-- PENDIENTE ... -->`**. Formato admitido: títulos `#`, listas, negrita, cursiva, enlaces. Para sumar otro documento, agregalo a `docs.json`. Si cambia un texto obligatorio, cambia su versión.
 
 ## Desarrollo local
 

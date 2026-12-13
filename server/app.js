@@ -3,8 +3,14 @@ import express from 'express';
 import net from 'node:net';
 import { createAudit } from './audit.js';
 import { createAppGate, createLaunch } from './gate.js';
+import { createUsers } from './users.js';
 import { createRateLimiter } from './limits.js';
+import { createCampaigns } from './campaigns.js';
+import { createLegal } from './legal.js';
+import { createGoogle } from './google.js';
 import { createLogger } from './log.js';
+import { authPages, authRouter } from './routes/auth.js';
+import { legalRouter } from './routes/legal.js';
 import { adminRouter } from './routes/admin.js';
 import { publicRouter } from './routes/public.js';
 import { adminIpAllowlist, hostGuard, httpsRedirect, noStore, sameOriginGuard, securityHeaders } from './security.js';
@@ -19,7 +25,7 @@ const serveIndex = (dir) => (req, res, next) => {
   return res.sendFile(path.join(dir, 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
 };
 
-export function createApp({ config, db, clock = Date.now, mailer = null, webRoot = WEB }) {
+export function createApp({ config, db, clock = Date.now, mailer = null, webRoot = WEB, fetchImpl }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -28,6 +34,10 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   const sessions = createSessions({ db, config, clock });
   const audit = createAudit(db, clock);
   const limiter = createRateLimiter({ db, clock });
+  const legal = createLegal(webRoot);
+  const campaigns = createCampaigns({ db, mailer, clock });
+  const users = createUsers({ db, config, clock });
+  const google = createGoogle({ config, clock, fetchImpl });
 
   // Orígenes de los dos sitios. Se arman SOLO con la configuración (nunca con la cabecera Host), salvo el puerto en desarrollo.
   const originFor = (host) => (req) => {
@@ -59,7 +69,7 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   app.use(sameOriginGuard(config));
 
   /* ---------- subdominio de la lista de espera: solo ve lo público ---------- */
-  const WAITLIST_API = new Set(['/api/status', '/api/waitlist', '/api/waitlist/unsubscribe']);
+  const WAITLIST_API = new Set(['/api/status', '/api/waitlist', '/api/waitlist/unsubscribe', '/api/legal']);
   app.use(async (req, res, next) => {
     if (!isWaitlistHost(req)) return next();
     const p = req.path;
@@ -69,11 +79,17 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
       if (await launch.isLaunched()) return res.redirect(302, `${urls.main(req)}/`);
       return res.sendFile(path.join(webRoot, 'waitlist', 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
     }
-    if (WAITLIST_API.has(p) || p.startsWith('/assets/') || p.startsWith('/unsubscribe/') || p === '/robots.txt' || p === '/favicon.ico') return next();
+    if (WAITLIST_API.has(p) || p.startsWith('/assets/') || p.startsWith('/unsubscribe/') || p.startsWith('/legal/') || p.startsWith('/api/legal/') || p === '/robots.txt' || p === '/favicon.ico') return next();
     // Nada de /admin, /app ni la API de administración en este dominio.
     if (read && !p.startsWith('/api/')) return res.redirect(302, '/');
     return res.status(404).json({ error: 'not_found' });
   });
+
+  app.use(legalRouter(legal));
+  app.use(authPages({ config, users, google, urls, legal }));
+  for (const page of ['login', 'cuenta']) {
+    app.get(`/${page}`, noStore, (req, res, next) => res.sendFile(path.join(webRoot, 'auth', `${page}.html`), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err)));
+  }
 
   /* ---------- API ---------- */
   const api = express.Router();
@@ -89,9 +105,11 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
     }
     next();
   });
+  api.use('/admin/campaigns', express.json({ limit: '16kb' })); // el texto de un correo puede pasar los 4 KB generales
   api.use(express.json({ limit: '4kb' }));
-  api.use('/admin', adminIpAllowlist(config), adminRouter({ config, db, sessions, launch, audit, mailer, clock, limiter }));
-  api.use(publicRouter({ config, db, launch, sessions, clock, limiter, urls }));
+  api.use('/admin', adminIpAllowlist(config), adminRouter({ config, db, sessions, launch, audit, mailer, clock, limiter, campaigns }));
+  api.use('/auth', authRouter({ config, db, users, sessions, google, audit, mailer, clock, limiter, legal, urls, adminIpAllowlist: adminIpAllowlist(config) }));
+  api.use(publicRouter({ config, db, launch, sessions, clock, limiter, urls, legal }));
   api.use((req, res) => res.status(404).json({ error: 'not_found' }));
   app.use('/api', api);
 
@@ -152,5 +170,6 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
     res.status(status).json({ error: status === 500 ? 'server_error' : 'bad_request' });
   });
 
+  app.locals.campaigns = campaigns;
   return app;
 }

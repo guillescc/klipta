@@ -128,7 +128,6 @@ function paintLaunch() {
     $('#stSub').textContent = 'El público solo ve la lista de espera. Los administradores pueden entrar a la app.';
   }
   $('#btnNotify').disabled = !(me?.security.mail && open);
-  paintNotifyNote();
 }
 
 async function refreshLaunch() {
@@ -174,14 +173,6 @@ async function launchAction(action, extra, title, text, button) {
 }
 
 /* ---------- lista de espera ---------- */
-function paintNotifyNote() {
-  const note = $('#notifyNote');
-  if (!me) return;
-  if (!me.security.mail) note.textContent = 'Para enviar avisos por email hay que configurar SMTP_URL en el servidor.';
-  else if (!launch?.launched) note.textContent = 'El aviso de lanzamiento se puede enviar cuando la página esté abierta al público.';
-  else note.textContent = 'Envía un email a quienes todavía no recibieron el aviso (hasta 200 por vez).';
-}
-
 async function loadWaitlist() {
   const d = await api(`/waitlist?q=${encodeURIComponent(wl.q)}&limit=${wl.limit}&offset=${wl.offset}`);
   wl.total = d.total;
@@ -237,7 +228,9 @@ const ACTIONS = {
   launch_lock: 'Bloqueó al público',
   waitlist_delete: 'Borró un email',
   waitlist_export: 'Exportó la lista',
-  waitlist_notify: 'Envió avisos',
+  campaign_create: 'Creó un envío de correo',
+  campaign_done: 'Terminó un envío de correo',
+  campaign_cancel: 'Canceló un envío de correo',
 };
 
 async function loadSecurity() {
@@ -263,11 +256,106 @@ async function loadSecurity() {
   for (const a of audit.items) ab.append(el('tr', {}, el('td', { class: 'nw' }, fmtDate(a.at)), el('td', {}, a.actor || '-'), el('td', {}, ACTIONS[a.action] || a.action), el('td', { class: 'e' }, a.detail || ''), el('td', { class: 'nw' }, a.ip || '')));
 }
 
+/* ---------- correos a toda la lista ---------- */
+const TEMPLATE = {
+  subject: 'KLIPTA studio ya está abierto',
+  body: 'Ya podés entrar a KLIPTA studio.\n\nGracias por haberte anotado en la lista de espera.',
+};
+let sending = false;
+
+async function loadMail() {
+  const d = await api('/campaigns');
+  const note = $('#mailNote');
+  note.textContent = d.mail ? 'Cada envío llega a todas las personas anotadas en este momento. Cada correo incluye su enlace de baja.' : 'Para enviar correos hay que configurar SMTP_URL en el servidor.';
+  $('#mSend').disabled = !d.mail || sending;
+  const body = $('#mBody');
+  body.replaceChildren();
+  for (const c of d.items) {
+    const state = { sending: 'En curso', done: 'Terminado', cancelled: 'Cancelado' }[c.status] || c.status;
+    const actions = el('td', {});
+    if (c.status === 'sending') {
+      actions.append(
+        el('button', { class: 'btn g sm', type: 'button', onclick: () => runCampaign(c.id) }, 'Continuar'),
+        ' ',
+        el('button', { class: 'btn g sm', type: 'button', onclick: () => cancelCampaign(c.id) }, 'Cancelar'),
+      );
+    }
+    body.append(el('tr', {}, el('td', { class: 'nw' }, fmtDate(c.createdAt)), el('td', {}, c.subject), el('td', {}, `${c.sent} de ${c.total}`), el('td', {}, String(c.failed)), el('td', {}, state), actions));
+  }
+}
+
+function paintProgress(c) {
+  $('#mProg').hidden = false;
+  const done = c.sent + c.failed;
+  $('#mBar').style.width = `${c.total ? Math.round((done / c.total) * 100) : 100}%`;
+  $('#mProgTxt').textContent =
+    c.status === 'done' ? `Terminado: ${c.sent} enviados, ${c.failed} fallidos.` : c.status === 'cancelled' ? 'Envío cancelado.' : `Enviando… ${done} de ${c.total}`;
+}
+
+/** Manda lotes hasta terminar. Si cerrás la pestaña, los que faltan los sigue enviando la función programada (o "Continuar"). */
+async function runCampaign(id) {
+  if (sending) return;
+  sending = true;
+  $('#mSend').disabled = true;
+  try {
+    let c;
+    do {
+      c = await api(`/campaigns/${id}/send`, { method: 'POST' });
+      paintProgress(c);
+    } while (c.status === 'sending');
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    sending = false;
+    loadMail().catch(() => {});
+  }
+}
+
+async function cancelCampaign(id) {
+  try {
+    paintProgress(await api(`/campaigns/${id}/cancel`, { method: 'POST' }));
+    loadMail();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function initMail() {
+  const count = () => ($('#mCount').textContent = `${$('#mBody').value.length} / 5000`);
+  $('#mBody').addEventListener('input', count);
+  $('#mTemplate').addEventListener('click', () => {
+    $('#mSubject').value = TEMPLATE.subject;
+    $('#mBody').value = TEMPLATE.body;
+    count();
+  });
+  $('#mailForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const subject = $('#mSubject').value.trim();
+    const text = $('#mBody').value.trim();
+    if (!subject || !text) return toast('Completá el asunto y el mensaje.');
+    let created = null;
+    const ok = await confirmWithCode({
+      title: 'Enviar a toda la lista',
+      text: `Se enviará "${subject}" a todas las personas anotadas ahora (${$('#wTotal').textContent || '—'} aprox.). No se puede deshacer.`,
+      button: 'Enviar',
+      run: async (code) => {
+        created = await api('/campaigns', { method: 'POST', body: { subject, body: text, code } });
+      },
+    });
+    if (ok && created) {
+      paintProgress(created);
+      runCampaign(created.id);
+    }
+  });
+  count();
+}
+
 /* ---------- pestañas ---------- */
 function showTab(name) {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== `tab-${name}`;
   if (name === 'waitlist') loadWaitlist().catch((e) => toast(e.message));
+  if (name === 'mail') loadMail().catch((e) => toast(e.message));
   if (name === 'security') loadSecurity().catch((e) => toast(e.message));
 }
 
@@ -310,21 +398,7 @@ async function init() {
     wl.offset += wl.limit;
     loadWaitlist();
   });
-  $('#btnNotify').addEventListener('click', async () => {
-    let result = null;
-    const done = await confirmWithCode({
-      title: 'Avisar del lanzamiento',
-      text: 'Se envía un email a quienes todavía no recibieron el aviso (hasta 200 por vez).',
-      button: 'Enviar avisos',
-      run: async (code) => {
-        result = await api('/waitlist/notify', { method: 'POST', body: { code } });
-      },
-    });
-    if (done && result) {
-      toast(`Enviados: ${result.sent}. Fallidos: ${result.failed}. Pendientes: ${result.remaining}`);
-      loadWaitlist();
-    }
-  });
+  initMail();
   $('#btnOthers').addEventListener('click', async () => {
     try {
       const r = await api('/logout-others', { method: 'POST' });

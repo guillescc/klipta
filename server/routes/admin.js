@@ -4,14 +4,12 @@ import { createFailureGuard } from '../limits.js';
 import { verifyTotp } from '../totp.js';
 import { csvCell } from '../validate.js';
 
-const NOTIFY_BATCH = 50;
-const NOTIFY_PARALLEL = 10;
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const DUMMY_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const int = (v, d) => (Number.isInteger(Number(v)) && v !== '' && v !== undefined ? Number(v) : d);
 const iso = (ms) => (ms === null || ms === undefined ? null : new Date(ms).toISOString());
 
-export function adminRouter({ config, db, sessions, launch, audit, mailer, clock, limiter }) {
+export function adminRouter({ config, db, sessions, launch, audit, mailer, clock, limiter, campaigns }) {
   const r = express.Router();
   const guard = createFailureGuard({ db, clock });
   const dummyHash = hashPassword('klipta-dummy-password-never-valid', config.scrypt);
@@ -212,32 +210,53 @@ export function adminRouter({ config, db, sessions, launch, audit, mailer, clock
     res.send(`${lines.join('\r\n')}\r\n`);
   });
 
-  r.post('/waitlist/notify', async (req, res) => {
-    if (!mailer) {
-      return res.status(409).json({ error: 'mail_not_configured', message: 'Falta configurar SMTP_URL para enviar avisos.' });
-    }
-    if (!(await launch.isLaunched())) return res.status(409).json({ error: 'not_launched', message: 'Primero abrí la página al público.' });
+  // ---- Correos a toda la lista ----
+  // Se crea con un código 2FA y después los lotes se disparan sin pedirlo de nuevo.
+  r.get('/campaigns', async (req, res) => {
+    res.json({ mail: !!mailer, items: await campaigns.list(10) });
+  });
+
+  r.post('/campaigns', async (req, res) => {
+    if (!mailer) return res.status(409).json({ error: 'mail_not_configured', message: 'Falta configurar SMTP_URL para enviar correos.' });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const subject = typeof b.subject === 'string' ? b.subject.replace(/[\r\n]+/g, ' ').trim() : '';
+    const body = typeof b.body === 'string' ? b.body.replace(/\r\n?/g, '\n').trim() : '';
+    if (subject.length < 1 || subject.length > 150) return res.status(400).json({ error: 'invalid_subject', message: 'El asunto debe tener entre 1 y 150 caracteres.' });
+    if (body.length < 1 || body.length > 5000) return res.status(400).json({ error: 'invalid_body', message: 'El mensaje debe tener entre 1 y 5000 caracteres.' });
     if (!(await stepUp(req, res))) return;
-    // Lotes chicos: una función de Netlify tiene pocos segundos de ejecución.
-    const batch = await db.all('SELECT id, email, token FROM waitlist WHERE notified_at IS NULL ORDER BY id LIMIT $1', [NOTIFY_BATCH]);
-    let sent = 0;
-    let failed = 0;
-    for (let i = 0; i < batch.length; i += NOTIFY_PARALLEL) {
-      await Promise.all(
-        batch.slice(i, i + NOTIFY_PARALLEL).map(async (w) => {
-          try {
-            await mailer.sendLaunch(w.email, w.token);
-            await db.run('UPDATE waitlist SET notified_at = $1 WHERE id = $2', [clock(), w.id]);
-            sent += 1;
-          } catch {
-            failed += 1;
-          }
-        }),
-      );
+    try {
+      const c = await campaigns.create({ subject, body, actor: req.admin.username });
+      await audit.record(req, req.admin.username, 'campaign_create', { id: c.id, total: c.total });
+      return res.json(c);
+    } catch (err) {
+      if (err.code === 'busy') return res.status(409).json({ error: 'busy', message: err.message });
+      throw err;
     }
-    const remaining = (await db.one('SELECT COUNT(*)::int AS n FROM waitlist WHERE notified_at IS NULL')).n;
-    await audit.record(req, req.admin.username, 'waitlist_notify', { sent, failed, remaining });
-    res.json({ sent, failed, remaining });
+  });
+
+  const campId = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null);
+
+  r.post('/campaigns/:id/send', async (req, res) => {
+    const id = campId(req);
+    if (id === null) return res.status(404).json({ error: 'not_found' });
+    try {
+      const c = await campaigns.runBatch(id);
+      if (!c) return res.status(404).json({ error: 'not_found' });
+      if (c.status === 'done') await audit.record(req, req.admin.username, 'campaign_done', { id, sent: c.sent, failed: c.failed });
+      return res.json(c);
+    } catch (err) {
+      if (err.code === 'mail_not_configured') return res.status(409).json({ error: err.code, message: err.message });
+      throw err;
+    }
+  });
+
+  r.post('/campaigns/:id/cancel', async (req, res) => {
+    const id = campId(req);
+    if (id === null) return res.status(404).json({ error: 'not_found' });
+    const c = await campaigns.cancel(id);
+    if (!c) return res.status(404).json({ error: 'not_found' });
+    await audit.record(req, req.admin.username, 'campaign_cancel', { id });
+    return res.json(c);
   });
 
   return r;

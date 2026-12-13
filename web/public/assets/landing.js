@@ -122,9 +122,10 @@ playBtn.addEventListener('click',e=>{e.stopPropagation();dv.classList.remove('pa
   e.preventDefault();
   const v=email.value.trim();
   if(!/^\S+@\S+\.\S+$/.test(v)){say('Revisá el email. Falta algo para que sea válido.',false);return}
+  if(!$('#consent').checked){say('Para anotarte tenés que aceptar los Términos y la Política de privacidad.',false);return}
   btn.disabled=true;say('Enviando...',true);
   try{
-   const r=await fetch('/api/waitlist',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:v,website:$('#website').value})});
+   const r=await fetch('/api/waitlist',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:v,website:$('#website').value,consent:true})});
    const d=await r.json().catch(()=>({}));
    if(r.ok){say('Listo. Te avisamos apenas abramos.',true);form.reset()}
    else say(d.message||'No pudimos guardar tu email. Probá de nuevo.',false);
@@ -152,7 +153,7 @@ playBtn.addEventListener('click',e=>{e.stopPropagation();dv.classList.remove('pa
   try{
    const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)return;
    const d=await r.json();
-   offset=Date.parse(d.serverNow)-Date.now();launched=!!d.launched;if(typeof d.mainUrl==='string')mainUrl=d.mainUrl;launchAt=d.launchAt?Date.parse(d.launchAt):null;paint();
+   offset=Date.parse(d.serverNow)-Date.now();launched=!!d.launched;if(typeof d.mainUrl==='string'){mainUrl=d.mainUrl;const ll=$('#loginLink');if(ll)ll.href=mainUrl+'/login'}launchAt=d.launchAt?Date.parse(d.launchAt):null;paint();
   }catch{/* sin conexión: se mantiene el último estado */}
  }
  refresh();setInterval(refresh,30000);setInterval(paint,1000);
