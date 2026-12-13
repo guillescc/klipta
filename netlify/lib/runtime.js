@@ -8,7 +8,7 @@ import { createMailer } from '../../server/mailer.js';
 
 // Los archivos de web/ viajan con la función (included_files en netlify.toml). Se busca dónde quedaron.
 function findWebRoot() {
-  const candidates = [process.env.LAMBDA_TASK_ROOT && path.join(process.env.LAMBDA_TASK_ROOT, 'web'), path.join(process.cwd(), 'web'), path.resolve(import.meta.dirname, '..', '..', 'web')].filter(Boolean);
+  const candidates = [process.env.LAMBDA_TASK_ROOT && path.join(process.env.LAMBDA_TASK_ROOT, 'web'), path.join(process.cwd(), 'web'), import.meta.dirname && path.resolve(import.meta.dirname, '..', '..', 'web')].filter(Boolean);
   const found = candidates.find((c) => fs.existsSync(path.join(c, 'app', 'index.html')));
   if (!found) throw new Error('No se encontró la carpeta web/ dentro de la función (revisá included_files en netlify.toml).');
   return found;

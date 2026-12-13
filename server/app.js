@@ -17,7 +17,8 @@ import { adminIpAllowlist, hostGuard, httpsRedirect, noStore, sameOriginGuard, s
 import { createSessions } from './sessions.js';
 
 const log = createLogger('http');
-const WEB = path.resolve(import.meta.dirname, '..', 'web');
+// En el paquete de Netlify (CommonJS) import.meta.dirname no existe: ahí la carpeta se pasa por webRoot.
+const WEB = import.meta.dirname ? path.resolve(import.meta.dirname, '..', 'web') : path.resolve(process.cwd(), 'web');
 
 // express.static no sirve el index cuando se pide "/app" o "/admin" sin barra final; lo servimos nosotros.
 const serveIndex = (dir) => (req, res, next) => {
