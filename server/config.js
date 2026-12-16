@@ -54,7 +54,7 @@ export function loadConfig(env = process.env, overrides = {}) {
     if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5) errors.push('TRUST_PROXY debe ser un entero entre 0 y 5.');
   }
 
-  if (errors.length) throw new Error('Configuración inválida:\n - ' + errors.join('\n - '));
+  if (errors.length) throw Object.assign(new Error('Configuración inválida:\n - ' + errors.join('\n - ')), { isConfigError: true });
 
   const dataDir = path.resolve(env.DATA_DIR || 'data');
   const hk = (info) => Buffer.from(crypto.hkdfSync('sha256', dataKey, 'klipta-v1', info, 32));

@@ -14,7 +14,7 @@ export const handler = async (event, context) => {
     handlerCache = undefined;
     resetRuntime();
     console.error(`[klipta] arranque fallido: ${err.message}`);
-    return { statusCode: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: 'Servicio no configurado.' };
+    return { statusCode: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }, body: err.isConfigError ? `Servicio no configurado.\n\n${err.message}\n\nCargá lo que falta en Netlify (Site configuration > Environment variables) y volvé a desplegar. Ver README, sección "Activar en Netlify".` : 'Servicio no configurado.' };
   }
   return handlerCache(event, context);
 };
