@@ -2,8 +2,10 @@ import helmet from 'helmet';
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** Rechaza cualquier Host que no esté en ALLOWED_HOSTS (evita ataques por cabecera Host). */
+/** Si ALLOWED_HOSTS está definido, rechaza cualquier otro Host (evita ataques por cabecera Host). */
 export function hostGuard(config) {
+  // Sin ALLOWED_HOSTS no se restringe: Netlify solo entrega al sitio los pedidos de sus propios dominios.
+  if (config.allowedHosts.length === 0) return (req, res, next) => next();
   const exact = new Set(config.allowedHosts.filter((h) => !h.startsWith('*.')));
   const suffixes = config.allowedHosts.filter((h) => h.startsWith('*.')).map((h) => h.slice(1)); // "*.netlify.app" -> ".netlify.app"
   return (req, res, next) => {

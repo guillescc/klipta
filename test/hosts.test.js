@@ -3,21 +3,16 @@ import http from 'node:http';
 import { after, before, describe, test } from 'node:test';
 import { APP_MARKER, start } from './helpers.js';
 
-describe('dos dominios: sitio completo y subdominio de lista de espera', () => {
+describe('un solo dominio: la lista de espera es la subpágina /waitlist', () => {
   let s;
-  let WL; // Host del subdominio, con puerto
-  let MAIN;
   let admin;
   before(async () => {
     s = await start();
     admin = await s.session();
-    const port = new URL(s.base).port;
-    WL = `waitlist.localhost:${port}`;
-    MAIN = `localhost:${port}`;
   });
   after(() => s.close());
 
-  /** Pedido con Host exacto y cuerpo JSON opcional (fetch no deja cambiar Host). */
+  /** Pedido con Host exacto (fetch no deja cambiarlo). */
   const call = (host, path, { method = 'GET', json, headers = {}, cookie } = {}) =>
     new Promise((resolve, reject) => {
       const body = json === undefined ? null : JSON.stringify(json);
@@ -36,75 +31,72 @@ describe('dos dominios: sitio completo y subdominio de lista de espera', () => {
       r.on('error', reject);
       r.end(body);
     });
+  const host = () => `localhost:${new URL(s.base).port}`;
 
-  test('el subdominio muestra la lista de espera', async () => {
-    const r = await call(WL, '/');
-    assert.equal(r.status, 200);
-    assert.match(r.text, /id="wl"/);
-    assert.match(r.text, /KLIPTA/);
-    assert.ok(!r.text.includes(APP_MARKER));
+  test('/waitlist muestra la lista de espera sin sesión, y sin contenido de la app', async () => {
+    for (const p of ['/waitlist', '/waitlist/']) {
+      const r = await s.req(p);
+      assert.equal(r.status, 200, p);
+      assert.match(r.text, /id="wl"/);
+      assert.equal(r.headers.get('cache-control'), 'no-store');
+      assert.ok(!r.text.includes(APP_MARKER));
+    }
+    assert.equal((await s.req('/waitlist', { method: 'HEAD' })).status, 200);
   });
 
-  test('anotarse desde el subdominio guarda el email en la base', async () => {
-    const r = await call(WL, '/api/waitlist', { method: 'POST', json: { email: 'Persona@Example.com', consent: true } });
+  test('anotarse desde /waitlist guarda el email en la base', async () => {
+    const r = await s.req('/api/waitlist', { method: 'POST', json: { email: 'Persona@Example.com' } });
     assert.equal(r.status, 200, r.text);
     const row = await s.db.one("SELECT email, created_at FROM waitlist WHERE email = 'persona@example.com'");
     assert.ok(row, 'el email no quedó guardado');
     assert.equal(row.created_at, s.clock());
   });
 
-  test('el subdominio no expone admin, app ni API de administración', async () => {
-    const { cookie } = admin; // aunque alguien llevara una cookie válida
-    for (const p of ['/admin', '/admin/', '/admin/login', '/admin/admin.js', '/app', '/app/app.js', '/app/']) {
-      const r = await call(WL, p, { cookie });
-      assert.ok([302, 404].includes(r.status), `${p} => ${r.status}`);
-      assert.ok(!r.text.includes(APP_MARKER) && !r.text.includes('Panel'), p);
-      if (r.status === 302) assert.equal(r.headers.location, '/');
-    }
-    for (const p of ['/api/admin/me', '/api/admin/login', '/api/admin/launch', '/api/session', '/api/admin/waitlist.csv']) {
-      assert.equal((await call(WL, p, { cookie })).status, 404, p);
-    }
-    assert.equal((await call(WL, '/api/admin/login', { method: 'POST', json: { username: 'valeria', password: 'x', code: '000000' } })).status, 404);
+  test('la portada manda al público a /waitlist sin mostrar nada', async () => {
+    const r = await s.req('/');
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('location'), '/waitlist');
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal(r.text.includes('KLIPTA studio'), false);
+    assert.equal((await s.req('/', { method: 'HEAD' })).status, 302);
   });
 
-  test('el dominio principal redirige al público a la lista de espera sin mostrar nada', async () => {
-    for (const p of ['/']) {
-      const r = await call(MAIN, p);
-      assert.equal(r.status, 302);
-      assert.equal(r.headers.location, `http://${WL}/`);
-      assert.equal(r.headers['cache-control'], 'no-store');
-      assert.equal(r.text.includes('KLIPTA studio'), false);
+  test('sin ningún admin configurado, el sitio entero redirige a la lista de espera', async () => {
+    const solo = await start({ admin: false });
+    try {
+      assert.equal((await solo.req('/')).headers.get('location'), '/waitlist');
+      assert.equal((await solo.req('/waitlist')).status, 200);
+      assert.equal((await solo.req('/app/app.js')).status, 404);
+      assert.equal((await solo.req('/admin')).status, 302);
+    } finally {
+      await solo.close();
     }
-    assert.equal((await call(MAIN, '/', { method: 'HEAD' })).status, 302);
   });
 
-  test('un admin ve la página completa en el dominio principal', async () => {
-    const { cookie } = admin;
-    const r = await call(MAIN, '/', { cookie });
+  test('un admin ve la app en la portada', async () => {
+    const r = await s.req('/', { cookie: admin.cookie });
     assert.equal(r.status, 200);
     assert.match(r.text, /KLIPTA/);
-    assert.equal(r.headers['cache-control'], 'no-store');
-    // la cookie de admin no sirve en el subdominio para ver la app
-    assert.notEqual((await call(WL, '/app/app.js', { cookie })).status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
   });
 
   test('cabeceras Host o X-Forwarded-Host falsas no cambian a dónde redirige', async () => {
-    const r = await call(MAIN, '/', { headers: { 'x-forwarded-host': 'evil.example.com', 'x-original-host': 'evil.example.com' } });
+    const r = await call(host(), '/', { headers: { 'x-forwarded-host': 'evil.example.com', 'x-original-host': 'evil.example.com' } });
     assert.equal(r.status, 302);
-    assert.equal(r.headers.location, `http://${WL}/`);
-    assert.equal((await call('evil.example.com', '/')).status, 421);
+    assert.equal(r.headers.location, '/waitlist');
+    assert.equal((await call('evil.example.com', '/')).status, 421); // en desarrollo solo se aceptan localhost y 127.0.0.1
   });
 
-  test('al abrir al público: el principal muestra la app y el subdominio manda al principal', async () => {
+  test('al abrir al público: la portada muestra la app y /waitlist manda a la portada', async () => {
     const { cookie, csrf } = admin;
     const open = await s.req('/api/admin/launch', { method: 'POST', cookie, csrf, json: { action: 'unlock_now', code: s.code() } });
     assert.equal(open.status, 200, open.text);
-    assert.equal((await call(MAIN, '/')).status, 200);
-    const w = await call(WL, '/');
+    assert.equal((await s.req('/')).status, 200);
+    const w = await s.req('/waitlist');
     assert.equal(w.status, 302);
-    assert.equal(w.headers.location, `http://${MAIN}/`);
-    const st = JSON.parse((await call(WL, '/api/status')).text);
+    assert.equal(w.headers.get('location'), '/');
+    const st = (await s.req('/api/status')).body;
     assert.equal(st.launched, true);
-    assert.equal(st.mainUrl, `http://${MAIN}`);
+    assert.equal(st.mainUrl, s.base);
   });
 });

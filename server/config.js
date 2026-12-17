@@ -34,15 +34,25 @@ export function loadConfig(env = process.env, overrides = {}) {
     dataKey = DEV_KEY;
   }
 
-  // Dos hosts: el sitio completo (MAIN_HOST) y la lista de espera (WAITLIST_HOST, un subdominio).
-  // ALLOWED_HOSTS solo agrega hosts extra (ej: *.netlify.app); estos dos siempre están permitidos.
+  // Un solo dominio. SITE_URL es opcional: fija la dirección pública para los enlaces de los correos
+  // (en Netlify, si no está, se usa la variable URL que define la plataforma). Sin ninguna de las dos,
+  // los enlaces se arman con el Host del pedido.
+  // ALLOWED_HOSTS es opcional: si se define, solo se aceptan esos hosts (acepta comodín, ej: *.netlify.app).
   const HOST_RE = /^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*$/;
-  const mainHost = String(env.MAIN_HOST || (isProd ? '' : 'localhost')).trim().toLowerCase();
-  const waitlistHost = String(env.WAITLIST_HOST || (isProd ? '' : 'waitlist.localhost')).trim().toLowerCase();
-  if (!HOST_RE.test(mainHost)) errors.push('MAIN_HOST es obligatorio en producción: el dominio del sitio completo, sin https:// (ej: klipta.app).');
-  if (!HOST_RE.test(waitlistHost)) errors.push('WAITLIST_HOST es obligatorio en producción: el subdominio de la lista de espera, sin https:// (ej: espera.klipta.app).');
-  if (mainHost && mainHost === waitlistHost) errors.push('MAIN_HOST y WAITLIST_HOST deben ser distintos.');
-  const allowedHosts = [...new Set([...toList(env.ALLOWED_HOSTS || (isProd ? '' : '127.0.0.1')), mainHost, waitlistHost].filter(Boolean))];
+  let siteOrigin = '';
+  const rawSite = String(env.SITE_URL || (isProd ? env.URL : '') || '').trim();
+  if (rawSite) {
+    try {
+      const u = new URL(rawSite);
+      if (!['http:', 'https:'].includes(u.protocol)) throw new Error('protocolo');
+      siteOrigin = u.origin;
+    } catch {
+      if (env.SITE_URL) errors.push('SITE_URL debe ser una dirección completa, ej: https://klipta.app');
+    }
+  }
+  const allowedHosts = toList(env.ALLOWED_HOSTS || (isProd ? '' : 'localhost,127.0.0.1'));
+  for (const h of allowedHosts) if (!HOST_RE.test(h.replace(/^\*\./, ''))) errors.push(`ALLOWED_HOSTS tiene un host inválido: ${h}`);
+  if (siteOrigin && allowedHosts.length) allowedHosts.push(new URL(siteOrigin).hostname.toLowerCase());
 
   // El número de proxies delante del servidor. Define de dónde sale req.ip, que usan
   // los límites de intentos. Mal configurado, todos los usuarios comparten el mismo límite.
@@ -72,14 +82,11 @@ export function loadConfig(env = process.env, overrides = {}) {
     allowedHosts,
     trustProxy,
     forceHttps: toBool(env.FORCE_HTTPS, isProd),
-    mainHost,
-    waitlistHost,
     // Correos con permiso de administrador (cuenta verificada + 2FA propio). Solo estos pueden activar el panel.
     adminEmails: toList(env.ADMIN_EMAILS).map((e) => e.toLowerCase()),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : null,
-    // Orígenes para enlaces de emails. En desarrollo no hay https ni puerto fijo: el servidor arma las redirecciones con el puerto del pedido.
-    mainOrigin: isProd ? `https://${mainHost}` : `http://${mainHost}:${toInt(env.PORT, 3000)}`,
-    waitlistOrigin: isProd ? `https://${waitlistHost}` : `http://${waitlistHost}:${toInt(env.PORT, 3000)}`,
+    // Dirección pública del sitio para enlaces de correos. Vacía = se arma con el Host del pedido (y los correos masivos no pueden armar enlaces).
+    siteOrigin,
     adminIpAllowlist: toList(env.ADMIN_IP_ALLOWLIST),
     smtpUrl: env.SMTP_URL || '',
     mailFrom: env.MAIL_FROM || 'KLIPTA studio <no-reply@localhost>',

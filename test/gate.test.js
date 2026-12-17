@@ -9,10 +9,10 @@ describe('gate de /app: el público no puede entrar antes del lanzamiento', () =
   });
   after(() => s.close());
 
-  test('la portada del dominio principal manda al público a la lista de espera, al instante y sin contenido', async () => {
+  test('la portada del dominio principal manda al público a /waitlist, al instante y sin contenido', async () => {
     const r = await s.req('/');
     assert.equal(r.status, 302);
-    assert.match(r.headers.get('location'), /^http:\/\/waitlist\.localhost:\d+\/$/);
+    assert.equal(r.headers.get('location'), '/waitlist');
     assert.equal(r.headers.get('cache-control'), 'no-store');
     assert.ok(!r.text.includes('KLIPTA'));
   });

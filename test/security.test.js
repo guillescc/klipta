@@ -61,19 +61,24 @@ describe('criptografía', () => {
 });
 
 describe('configuración de producción: no arranca insegura', () => {
-  const good = { NODE_ENV: 'production', DATA_KEY: 'x'.repeat(40), MAIN_HOST: 'klipta.app', WAITLIST_HOST: 'espera.klipta.app', TRUST_PROXY: '1' };
-  test('con todo bien arranca', () => {
+  const good = { NODE_ENV: 'production', DATA_KEY: 'x'.repeat(40), TRUST_PROXY: '1' };
+  test('con todo bien arranca, sin variables de host', () => {
     const c = loadConfig(good);
     assert.equal(c.isProd, true);
     assert.equal(c.forceHttps, true);
+    assert.equal(c.siteOrigin, '');
+    assert.deepEqual(c.allowedHosts, []);
+  });
+  test('SITE_URL o la URL de Netlify fijan la dirección pública de los correos', () => {
+    assert.equal(loadConfig({ ...good, SITE_URL: 'https://klipta.app/' }).siteOrigin, 'https://klipta.app');
+    assert.equal(loadConfig({ ...good, URL: 'https://klipta.netlify.app' }).siteOrigin, 'https://klipta.netlify.app');
+    assert.equal(loadConfig({ ...good, SITE_URL: 'https://klipta.app', URL: 'https://otro.netlify.app' }).siteOrigin, 'https://klipta.app');
   });
   for (const [name, patch] of [
     ['sin DATA_KEY', { DATA_KEY: '' }],
     ['DATA_KEY corta', { DATA_KEY: 'corta' }],
-    ['sin MAIN_HOST', { MAIN_HOST: '' }],
-    ['sin WAITLIST_HOST', { WAITLIST_HOST: '' }],
-    ['hosts iguales', { WAITLIST_HOST: 'klipta.app' }],
-    ['host con esquema', { MAIN_HOST: 'https://klipta.app' }],
+    ['SITE_URL sin esquema', { SITE_URL: 'klipta.app' }],
+    ['ALLOWED_HOSTS con esquema', { ALLOWED_HOSTS: 'https://klipta.app' }],
     ['sin TRUST_PROXY', { TRUST_PROXY: '' }],
     ['TRUST_PROXY absurdo', { TRUST_PROXY: '999' }],
   ]) {

@@ -131,12 +131,12 @@ describe('correos a toda la lista desde el panel', () => {
     }
   });
 
-  test('el correo real: texto, HTML escapado, enlace de baja a la lista de espera', async () => {
+  test('el correo real: texto, HTML escapado, enlace de baja', async () => {
     const { createMailer } = await import('../server/mailer.js');
-    const config = { smtpUrl: 'json', mailFrom: 'KLIPTA <no-reply@example.com>', mainOrigin: 'https://klipta.app', waitlistOrigin: 'https://espera.klipta.app' };
+    const config = { smtpUrl: 'json', mailFrom: 'KLIPTA <no-reply@example.com>', siteOrigin: 'https://klipta.app' };
     const info = await createMailer(config).sendCampaign('a@example.com', 'T'.repeat(43), { subject: 'Hola', body: 'Línea <b>1</b>\n\nLínea 2' });
     const msg = JSON.parse(info.message);
-    assert.match(msg.text, /https:\/\/espera\.klipta\.app\/unsubscribe\/T{43}/);
+    assert.match(msg.text, /https:\/\/klipta\.app\/unsubscribe\/T{43}/);
     assert.ok(!msg.html.includes('<b>1</b>'));
     assert.match(msg.html, /&lt;b&gt;1&lt;\/b&gt;/);
     assert.ok(msg.headers['List-Unsubscribe'] || msg.headers.some?.((h) => /List-Unsubscribe/i.test(h.key || '')));

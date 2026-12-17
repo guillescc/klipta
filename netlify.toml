@@ -12,10 +12,16 @@
   included_files = ["web/app/**", "web/admin/**", "web/waitlist/**", "web/legal/**", "web/auth/**", "web/public/admin-login.html", "web/public/unsubscribe.html"]
 
 # --- Todo lo dinámico pasa por la función ---
-# La portada de ambos dominios la decide la función (dominio principal: app o redirección; subdominio: lista de espera).
+# La portada la decide la función: app para admins o tras el lanzamiento; si no, redirige a /waitlist.
 [[redirects]]
   from = "/"
   to = "/.netlify/functions/server/"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/waitlist"
+  to = "/.netlify/functions/server/waitlist"
   status = 200
   force = true
 

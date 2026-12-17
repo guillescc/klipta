@@ -4,15 +4,17 @@ Landing con lista de espera funcional, app (frontend completo, con datos de ejem
 
 ## Cómo funciona
 
-Hay dos dominios sobre el mismo sitio:
+Todo vive en **un solo dominio**:
 
-| Dominio | Qué muestra |
+| Ruta | Qué muestra |
 |---|---|
-| **Principal** (`tudominio.com`) | La página completa (la app). Si no sos admin y todavía no se abrió, te redirige **al instante** a la lista de espera. También aloja `/admin`, `/login` y `/cuenta`. |
-| **Subdominio** (`waitlist.tudominio.com`) | Solo la lista de espera. No tiene panel, ni app, ni API de administración. Tiene un enlace «Ingresar» hacia `tudominio.com/login`. Cuando se abre al público, redirige al dominio principal. |
+| `/` | La app. Si no sos admin y todavía no se abrió, te redirige **al instante** a `/waitlist`. |
+| `/waitlist` | La lista de espera (pública). Cuando se abre al público, redirige a `/`. |
+| `/admin`, `/login`, `/cuenta` | Panel de administración y cuentas. |
 
-- Antes del lanzamiento el público no puede ver nada del dominio principal. Sus archivos (`/app/*`) devuelven 404. Lo decide el servidor en cada pedido con su propio reloj.
-- Los administradores entran siempre al dominio principal, esté abierto o no (después de iniciar sesión en `/admin/login`).
+- Antes del lanzamiento el público no puede ver nada de la app. Sus archivos (`/app/*`) devuelven 404. Lo decide el servidor en cada pedido con su propio reloj.
+- **Sin ningún admin configurado, todo el mundo cae en `/waitlist`.** Para empezar no hace falta `ADMIN_EMAILS` ni crear un admin.
+- Los administradores ven la app siempre, esté abierta o no (después de iniciar sesión en `/admin/login`).
 - Cada email de la lista de espera se guarda en la base de datos (tabla `waitlist`, con restricción de único) antes de responder "Listo".
 - En `/admin` (solo admins, contraseña + 2FA) elegís días/horas/minutos que faltan y programás la apertura, o abrís/bloqueás al instante. Cada cambio pide un código 2FA nuevo.
 
@@ -22,7 +24,7 @@ Hay dos dominios sobre el mismo sitio:
 web/public/          Estáticos compartidos: estilos, marca, login admin, baja de la lista
 web/auth/            Páginas de ingreso (/login) y cuenta (/cuenta)
 web/legal/           Textos legales en Markdown (ver «Parte legal»)
-web/waitlist/        Página de la lista de espera (la sirve la función en el subdominio)
+web/waitlist/        Página de la lista de espera (la sirve la función en /waitlist)
 web/app/             App KLIPTA (NO se publica como estático: viaja dentro de la función, detrás del bloqueo)
 web/admin/           Panel de administración (ídem, solo con sesión admin)
 netlify/functions/   Adaptador: la app Express como Netlify Function
@@ -36,15 +38,15 @@ netlify.toml         Publicación, rutas hacia la función y cabeceras de seguri
 
 1. **Importar el repo.** Netlify → Add new site → Import an existing project → GitHub → `klipta`. La configuración sale de `netlify.toml`; no hay que cambiar nada del build.
 2. **Base de datos.** En el sitio, activá **Netlify DB** (Postgres). Netlify define `NETLIFY_DATABASE_URL` solo. También sirve cualquier Postgres si cargás su URL como `DATABASE_URL`.
-3. **Dominios.** En Domain management agregá `tudominio.com` como dominio principal y `waitlist.tudominio.com` como dominio adicional del mismo sitio, y seguí las instrucciones de DNS de Netlify. (Hace falta un dominio propio: con solo `xxx.netlify.app` no hay forma de tener dos dominios.)
+3. **Dominio (opcional).** Funciona con la URL `xxx.netlify.app` tal cual. Si querés un dominio propio, agregalo en Domain management y seguí las instrucciones de DNS.
 4. **Variables de entorno** (Site configuration → Environment variables):
-   - `MAIN_HOST`: `tudominio.com` y `WAITLIST_HOST`: `waitlist.tudominio.com` (sin `https://`).
+   - **Obligatorias, solo dos:** `DATA_KEY` y la base de datos (paso 2).
    - `DATA_KEY`: generala en tu computadora con `npm run gen:key`. Guardala en un gestor de contraseñas; si la perdés, los 2FA de los admins no se pueden descifrar y hay que recrearlos con `reset`.
-   - `ADMIN_EMAILS`: tu correo (`guilleschnell47@gmail.com`). Es el único que puede tener acceso a la app y al panel. Varios se separan con coma.
+   - `ADMIN_EMAILS` (se puede dejar para después): tu correo (`guilleschnell47@gmail.com`). Es el único que puede tener acceso a la app y al panel. Varios se separan con coma.
    - `SMTP_URL` y `MAIL_FROM`: necesarios para mandar correos a la lista y los de confirmación de cuenta (ver «Correos»).
-   - Opcionales: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver «Cuentas y acceso»), `ALLOWED_HOSTS`, `ADMIN_IP_ALLOWLIST`.
-5. **Deploy.** Sin las variables obligatorias la función responde "Servicio no configurado" en vez de arrancar de forma insegura (el motivo queda en los logs de la función).
-6. **Crear tu admin** (una sola vez, desde tu computadora, no hay ruta web para esto):
+   - Opcionales: `SITE_URL` (dirección pública para los enlaces de los correos, ej. `https://tudominio.com`; si no está se usa la `URL` que define Netlify), `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (ver «Cuentas y acceso»), `ALLOWED_HOSTS` (restringe los hosts aceptados, acepta comodín), `ADMIN_IP_ALLOWLIST`.
+5. **Deploy.** Sin las variables obligatorias la función responde "Servicio no configurado" en vez de arrancar de forma insegura (la página indica qué falta; el detalle también queda en los logs de la función).
+6. **Crear tu admin** (opcional por ahora; una sola vez, desde tu computadora, no hay ruta web para esto):
    ```bash
    npm install
    cp .env.example .env     # completá DATA_KEY (la misma de Netlify) y DATABASE_URL
@@ -52,7 +54,7 @@ netlify.toml         Publicación, rutas hacia la función y cabeceras de seguri
    npm run admin -- create
    ```
    Escaneá la clave en tu app de autenticación y confirmá el primer código.
-7. Entrá a `https://tudominio.com/admin/login`. Programás o abrís el lanzamiento desde el panel.
+7. Entrá a `https://tudominio.com/admin/login` (o a tu `xxx.netlify.app/admin/login`). Programás o abrís el lanzamiento desde el panel.
 
 Conviene que las variables sean solo del contexto "Production" para que los deploy previews no usen la base real.
 
@@ -85,7 +87,7 @@ npm install
 cp .env.example .env
 npm run gen:key            # pegá el resultado en DATA_KEY
 npm run admin -- create
-npm run dev                # http://localhost:3000 (principal) y http://waitlist.localhost:3000 (lista de espera), con Postgres embebido (PGlite) en ./data
+npm run dev                # http://localhost:3000 (y /waitlist), con Postgres embebido (PGlite) en ./data
 ```
 
 Otros comandos: `npm run admin -- list | reset | disable | enable`.

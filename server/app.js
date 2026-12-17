@@ -40,14 +40,13 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   const users = createUsers({ db, config, clock });
   const google = createGoogle({ config, clock, fetchImpl });
 
-  // Orígenes de los dos sitios. Se arman SOLO con la configuración (nunca con la cabecera Host), salvo el puerto en desarrollo.
-  const originFor = (host) => (req) => {
-    if (config.isProd) return `https://${host}`;
-    const port = /:(\d{1,5})$/.exec(String(req.headers.host || ''))?.[1];
-    return `http://${host}${port ? `:${port}` : ''}`;
+  // Dirección pública del sitio. Si hay SITE_URL (o URL de Netlify) se usa esa; si no, el Host del pedido.
+  const siteUrl = (req) => {
+    if (config.siteOrigin) return config.siteOrigin;
+    if (config.isProd) return `https://${req.hostname}`;
+    return `http://${req.headers.host || 'localhost'}`;
   };
-  const urls = { main: originFor(config.mainHost), waitlist: originFor(config.waitlistHost) };
-  const isWaitlistHost = (req) => req.hostname.toLowerCase() === config.waitlistHost;
+  const urls = { main: siteUrl };
 
   // En una plataforma que garantiza una cabecera con la IP real (Netlify: x-nf-client-connection-ip), se usa esa.
   // Solo se activa desde el adaptador de la plataforma, nunca por configuración de entorno ni por defecto.
@@ -69,22 +68,16 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   app.use(securityHeaders(config));
   app.use(sameOriginGuard(config));
 
-  /* ---------- subdominio de la lista de espera: solo ve lo público ---------- */
-  const WAITLIST_API = new Set(['/api/status', '/api/waitlist', '/api/waitlist/unsubscribe', '/api/legal']);
-  app.use(async (req, res, next) => {
-    if (!isWaitlistHost(req)) return next();
-    const p = req.path;
-    const read = req.method === 'GET' || req.method === 'HEAD';
-    if (p === '/' && read) {
-      res.setHeader('Cache-Control', 'no-store');
-      if (await launch.isLaunched()) return res.redirect(302, `${urls.main(req)}/`);
-      return res.sendFile(path.join(webRoot, 'waitlist', 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
-    }
-    if (WAITLIST_API.has(p) || p.startsWith('/assets/') || p.startsWith('/unsubscribe/') || p.startsWith('/legal/') || p.startsWith('/api/legal/') || p === '/robots.txt' || p === '/favicon.ico') return next();
-    // Nada de /admin, /app ni la API de administración en este dominio.
-    if (read && !p.startsWith('/api/')) return res.redirect(302, '/');
-    return res.status(404).json({ error: 'not_found' });
-  });
+  /* ---------- lista de espera: subpágina pública /waitlist ---------- */
+  // Antes del lanzamiento es lo único que ve el público. Una vez abierto, manda a la portada.
+  const waitlistPage = async (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie');
+    if (await launch.isLaunched()) return res.redirect(302, '/');
+    return res.sendFile(path.join(webRoot, 'waitlist', 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
+  };
+  app.get(['/waitlist', '/waitlist/'], waitlistPage);
+  app.head(['/waitlist', '/waitlist/'], waitlistPage);
 
   app.use(legalRouter(legal));
   app.use(authPages({ config, users, google, urls, legal }));
@@ -132,8 +125,8 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
     express.static(path.join(webRoot, 'admin'), { dotfiles: 'deny', index: 'index.html', etag: false, lastModified: false, cacheControl: false, redirect: false }),
   );
 
-  /* ---------- sitio completo (dominio principal) ---------- */
-  // La portada del dominio principal es la app. Si no sos admin y todavía no se abrió, te manda a la lista de espera al instante.
+  /* ---------- sitio completo ---------- */
+  // La portada es la app. Si no sos admin y todavía no se abrió, te manda a la lista de espera (/waitlist) al instante.
   const entry = async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Vary', 'Cookie');
@@ -141,7 +134,7 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
     if ((await launch.isLaunched()) || (await sessions.fromRequest(req))) {
       return res.sendFile(path.join(webRoot, 'app', 'index.html'), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err));
     }
-    return res.redirect(302, `${urls.waitlist(req)}/`);
+    return res.redirect(302, '/waitlist');
   };
   app.get('/', entry);
   app.head('/', entry);

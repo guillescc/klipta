@@ -9,6 +9,10 @@ import { escapeHtml } from './markdown.js';
  */
 export function createMailer(config) {
   if (!config.smtpUrl) return null;
+  const site = () => {
+    if (!config.siteOrigin) throw new Error('Falta la dirección pública del sitio para armar los enlaces: definí SITE_URL (ej: https://tudominio.com).');
+    return config.siteOrigin;
+  };
   const transport = config.smtpUrl === 'json' ? nodemailer.createTransport({ jsonTransport: true }) : nodemailer.createTransport(config.smtpUrl);
   const footer = (unsub) => `\n\n--\nRecibís este mensaje porque te anotaste en la lista de espera de KLIPTA studio.\nSi no querés recibir más correos: ${unsub}\n`;
   return {
@@ -23,7 +27,7 @@ export function createMailer(config) {
     },
     /** Correo libre escrito desde el panel, con enlace de baja en cada mensaje. */
     async sendCampaign(to, token, { subject, body }) {
-      const unsub = `${config.waitlistOrigin}/unsubscribe/${token}`;
+      const unsub = `${site()}/unsubscribe/${token}`;
       const html = `<div style="font:16px/1.6 system-ui,sans-serif;color:#1b1713">${body
         .split(/\n{2,}/)
         .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
@@ -31,8 +35,8 @@ export function createMailer(config) {
       return transport.sendMail({ from: config.mailFrom, to, subject, text: body + footer(unsub), html, headers: { 'List-Unsubscribe': `<${unsub}>` } });
     },
     async sendLaunch(to, token) {
-      const home = `${config.mainOrigin}/`;
-      const unsub = `${config.waitlistOrigin}/unsubscribe/${token}`;
+      const home = `${site()}/`;
+      const unsub = `${site()}/unsubscribe/${token}`;
       return transport.sendMail({
         from: config.mailFrom,
         to,

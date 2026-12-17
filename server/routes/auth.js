@@ -9,7 +9,7 @@ const tooMany = (res) => res.status(429).json({ error: 'rate_limited', message: 
 
 /**
  * Cuentas: registro con email, ingreso con email o Google, y el paso para activar el panel de administración.
- * Todo vive en el dominio principal (el subdominio de la lista de espera no expone nada de esto).
+ * Todo vive en el mismo dominio que la lista de espera.
  */
 export function authRouter({ config, db, users, sessions, google, audit, mailer, clock, limiter, legal, urls, adminIpAllowlist }) {
   const r = express.Router();

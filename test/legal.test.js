@@ -68,10 +68,8 @@ describe('estructura legal: páginas, ventanas y aceptación', () => {
     assert.equal(row.consent_at, s.clock());
   });
 
-  test('el subdominio de la lista de espera también sirve los textos legales', async () => {
-    const port = new URL(s.base).port;
-    const r = await s.raw('/api/legal', { headers: { host: `waitlist.localhost:${port}` } });
-    assert.equal(r.status, 200);
-    assert.equal((await s.raw('/legal/privacy', { headers: { host: `waitlist.localhost:${port}` } })).status, 200);
+  test('la página de lista de espera sirve los textos legales sin sesión', async () => {
+    assert.equal((await s.raw('/api/legal')).status, 200);
+    assert.equal((await s.raw('/legal/privacy')).status, 200);
   });
 });

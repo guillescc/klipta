@@ -99,7 +99,8 @@ describe('adaptador de función (serverless-http con el prefijo de Netlify)', as
       assert.equal(JSON.parse(st.body).launched, false);
       const gate = await call('GET', '/'); // la redirección de Netlify entrega la portada con el prefijo y barra final
       assert.equal(gate.statusCode, 302);
-      assert.match(gate.headers.location, /^http:\/\/waitlist\.localhost\/$/);
+      assert.equal(gate.headers.location, '/waitlist');
+      assert.equal((await call('GET', '/waitlist')).statusCode, 200);
       assert.equal((await call('GET', '/app/app.js')).statusCode, 404);
       const bad = await call('POST', '/api/admin/login', { body: { username: 'valeria', password: 'x', code: '000000' } });
       assert.equal(bad.statusCode, 401);

@@ -294,37 +294,15 @@ describe('ingreso con Google', () => {
   });
 });
 
-describe('separación de dominios', () => {
-  test('la lista de espera no expone ni cuentas ni /login', async () => {
-    const s = await start({ env: { ADMIN_EMAILS: ADMIN } });
-    try {
-      const port = new URL(s.base).port;
-      const call = (path) => new Promise((resolve, reject) => {
-        http.get({ host: '127.0.0.1', port, path, headers: { host: `waitlist.localhost:${port}` } }, (resp) => {
-          let d = '';
-          resp.on('data', (c) => (d += c));
-          resp.on('end', () => resolve({ status: resp.statusCode, headers: resp.headers, text: d }));
-        }).on('error', reject);
-      });
-      for (const p of ['/login', '/cuenta', '/auth/google/start?consent=1']) {
-        const r = await call(p);
-        assert.ok([302, 404].includes(r.status), p);
-        assert.ok(!r.text.includes('fSignup'), p);
-        assert.ok(!(r.headers.location || '').includes('/login'), p);
-      }
-      assert.equal((await call('/api/auth/config')).status, 404);
-    } finally {
-      await s.close();
-    }
-  });
-
-  test('en el dominio principal se sirven /login y /cuenta', async () => {
+describe('acceso a cuentas en el mismo dominio', () => {
+  test('/login y /cuenta se sirven aunque la app siga bloqueada', async () => {
     const s = await start();
     try {
       const l = await s.req('/login');
       assert.equal(l.status, 200);
       assert.match(l.text, /id="fSignup"/);
       assert.equal((await s.req('/cuenta')).status, 200);
+      assert.equal((await s.req('/')).headers.get('location'), '/waitlist');
     } finally {
       await s.close();
     }
