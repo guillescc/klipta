@@ -21,7 +21,10 @@ export function getRuntime() {
   // Se exige Postgres: en Netlify el disco es de solo lectura y efímero.
   const config = loadConfig(env, { clientIpHeader: 'x-nf-client-connection-ip', platformHttps: true, forceHttps: false });
   if (!/^postgres(ql)?:\/\//i.test(config.dbTarget)) {
-    throw Object.assign(new Error('Falta la base de datos: activá Netlify DB (o definí DATABASE_URL con una URL de Postgres).'), { isConfigError: true });
+    // Solo nombres de variables (nunca valores) para poder diagnosticar sin exponer secretos.
+    const seen = Object.keys(process.env).filter((k) => /DATABASE|POSTGRES|NEON|PG(HOST|URL)|_DB_|^DB_/i.test(k)).sort();
+    const hint = seen.length ? `Variables de base de datos que la función sí ve: ${seen.join(', ')}.` : 'La función no ve ninguna variable de base de datos.';
+    throw Object.assign(new Error(`Falta la base de datos: activá Netlify DB (variable NETLIFY_DB_URL) o definí DATABASE_URL con una URL de Postgres (postgres://...). ${hint}`), { isConfigError: true });
   }
   const db = openDb(config.dbTarget);
   const app = createApp({ config, db, mailer: createMailer(config), webRoot: findWebRoot() });

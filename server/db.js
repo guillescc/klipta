@@ -126,14 +126,34 @@ export function openDb(target = 'memory') {
   let closer = async () => {};
 
   if (/^postgres(ql)?:\/\//i.test(target)) {
-    exec = (async () => {
-      const { neon } = await import('@neondatabase/serverless');
-      const sql = neon(target);
-      return async (text, params = []) => {
-        const r = await sql.query(text, params, { fullResults: true });
-        return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length };
-      };
-    })();
+    // Neon se usa por HTTP (ideal para funciones sin estado). Cualquier otro Postgres (incluido Netlify Database) va por el driver estándar.
+    let host = '';
+    try {
+      host = new URL(target).hostname.toLowerCase();
+    } catch {
+      /* se deja que el driver informe el error */
+    }
+    if (host.endsWith('.neon.tech')) {
+      exec = (async () => {
+        const { neon } = await import('@neondatabase/serverless');
+        const sql = neon(target);
+        return async (text, params = []) => {
+          const r = await sql.query(text, params, { fullResults: true });
+          return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length };
+        };
+      })();
+    } else {
+      exec = (async () => {
+        const { default: pg } = await import('pg');
+        const pool = new pg.Pool({ connectionString: target, max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 8_000 });
+        pool.on('error', () => {}); // un cliente ocioso que se cae no debe tumbar la función
+        closer = () => pool.end();
+        return async (text, params = []) => {
+          const r = await pool.query(text, params);
+          return { rows: r.rows, rowCount: r.rowCount ?? r.rows.length };
+        };
+      })();
+    }
   } else {
     // Desarrollo y tests. Se importa con un nombre en variable para que el empaquetado de Netlify no lo incluya.
     exec = (async () => {

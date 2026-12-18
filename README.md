@@ -37,7 +37,7 @@ netlify.toml         Publicación, rutas hacia la función y cabeceras de seguri
 ## Activar en Netlify
 
 1. **Importar el repo.** Netlify → Add new site → Import an existing project → GitHub → `klipta`. La configuración sale de `netlify.toml`; no hay que cambiar nada del build.
-2. **Base de datos.** En el sitio, activá **Netlify DB** (Postgres). Netlify define `NETLIFY_DATABASE_URL` solo. También sirve cualquier Postgres si cargás su URL como `DATABASE_URL`.
+2. **Base de datos.** En el sitio, activá **Netlify DB** (Postgres). Netlify define `NETLIFY_DB_URL` solo (también se acepta el nombre anterior `NETLIFY_DATABASE_URL`). También sirve cualquier Postgres si cargás su URL como `DATABASE_URL`.
 3. **Dominio (opcional).** Funciona con la URL `xxx.netlify.app` tal cual. Si querés un dominio propio, agregalo en Domain management y seguí las instrucciones de DNS.
 4. **Variables de entorno** (Site configuration → Environment variables):
    - **Obligatorias, solo dos:** `DATA_KEY` y la base de datos (paso 2).
@@ -50,7 +50,7 @@ netlify.toml         Publicación, rutas hacia la función y cabeceras de seguri
    ```bash
    npm install
    cp .env.example .env     # completá DATA_KEY (la misma de Netlify) y DATABASE_URL
-   npx netlify env:get NETLIFY_DATABASE_URL     # pegá ese valor en DATABASE_URL
+   npx netlify env:get NETLIFY_DB_URL     # pegá ese valor en DATABASE_URL
    npm run admin -- create
    ```
    Escaneá la clave en tu app de autenticación y confirmá el primer código.

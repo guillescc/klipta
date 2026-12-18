@@ -1,5 +1,5 @@
 // Adaptador de Netlify: la misma app Express del servidor local, como una función.
-// Netlify DB (Postgres) entrega NETLIFY_DATABASE_URL automáticamente.
+// Netlify DB (Postgres) entrega NETLIFY_DB_URL automáticamente.
 import serverless from 'serverless-http';
 import { getRuntime, resetRuntime } from '../lib/runtime.js';
 

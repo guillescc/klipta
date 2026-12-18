@@ -75,8 +75,8 @@ export function loadConfig(env = process.env, overrides = {}) {
     port: toInt(env.PORT, 3000),
     host: env.HOST || (isProd ? '0.0.0.0' : '127.0.0.1'),
     dataDir,
-    // Postgres si hay URL (Netlify DB la define sola como NETLIFY_DATABASE_URL); si no, PGlite local en DATA_DIR.
-    dbTarget: env.DATABASE_URL || env.NETLIFY_DATABASE_URL || (nodeEnv === 'test' ? 'memory' : path.join(dataDir, 'pg')),
+    // Postgres si hay URL (Netlify DB la define sola como NETLIFY_DB_URL; también se acepta el nombre anterior NETLIFY_DATABASE_URL); si no, PGlite local en DATA_DIR.
+    dbTarget: env.DATABASE_URL || env.NETLIFY_DB_URL || env.NETLIFY_DATABASE_URL || (nodeEnv === 'test' ? 'memory' : path.join(dataDir, 'pg')),
     clientIpHeader: null,
     keys: { enc: hk('enc'), mac: hk('mac') },
     allowedHosts,
