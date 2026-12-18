@@ -18,12 +18,18 @@ let cached;
 export function getRuntime() {
   if (cached) return cached;
   const env = { ...process.env, NODE_ENV: 'production', TRUST_PROXY: '0' };
+  // Si la cadena de Postgres está en una variable con otro nombre, se la encuentra por su forma (postgres://...).
+  if (!env.DATABASE_URL && !env.NETLIFY_DB_URL && !env.NETLIFY_DATABASE_URL) {
+    const k = Object.keys(env).find((n) => /^postgres(ql)?:\/\//i.test(String(env[n] || '').trim()));
+    if (k) env.DATABASE_URL = String(env[k]).trim();
+  }
   // Se exige Postgres: en Netlify el disco es de solo lectura y efímero.
   const config = loadConfig(env, { clientIpHeader: 'x-nf-client-connection-ip', platformHttps: true, forceHttps: false });
   if (!/^postgres(ql)?:\/\//i.test(config.dbTarget)) {
     // Solo nombres de variables (nunca valores) para poder diagnosticar sin exponer secretos.
-    const seen = Object.keys(process.env).filter((k) => /DATABASE|POSTGRES|NEON|PG(HOST|URL)|_DB_|^DB_/i.test(k)).sort();
-    const hint = seen.length ? `Variables de base de datos que la función sí ve: ${seen.join(', ')}.` : 'La función no ve ninguna variable de base de datos.';
+    // Solo el estado (presente/ausente) de las variables que importan, nunca valores ni otros nombres.
+    const KEYS = ['DATA_KEY', 'DATABASE_URL', 'NETLIFY_DB_URL', 'NETLIFY_DATABASE_URL'];
+    const hint = `Estado en la función: ${KEYS.map((k) => `${k}=${process.env[k] ? 'presente' : 'ausente'}`).join(', ')}.`;
     throw Object.assign(new Error(`Falta la base de datos: activá Netlify DB (variable NETLIFY_DB_URL) o definí DATABASE_URL con una URL de Postgres (postgres://...). ${hint}`), { isConfigError: true });
   }
   const db = openDb(config.dbTarget);
