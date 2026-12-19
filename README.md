@@ -14,7 +14,7 @@ Todo vive en **un solo dominio**:
 
 - Antes del lanzamiento el público no puede ver nada de la app. Sus archivos (`/app/*`) devuelven 404. Lo decide el servidor en cada pedido con su propio reloj.
 - **Sin ningún admin configurado, todo el mundo cae en `/waitlist`.** Para empezar no hace falta `ADMIN_EMAILS` ni crear un admin.
-- Los administradores ven la app siempre, esté abierta o no (después de iniciar sesión en `/admin/login`).
+- Los administradores ven la app siempre, esté abierta o no. Para vos, lo más simple es **«Continuar con Google»** en `/login` con el correo de `ADMIN_EMAILS`: te lleva a la app y podés abrir `/admin`. Cualquier otra cuenta de Google queda en `/waitlist` hasta el lanzamiento.
 - Cada email de la lista de espera se guarda en la base de datos (tabla `waitlist`, con restricción de único) antes de responder "Listo".
 - En `/admin` (solo admins, contraseña + 2FA) elegís días/horas/minutos que faltan y programás la apertura, o abrís/bloqueás al instante. Cada cambio pide un código 2FA nuevo.
 
@@ -62,11 +62,18 @@ Conviene que las variables sean solo del contexto "Production" para que los depl
 
 En el panel, pestaña **Correos**: escribís asunto y mensaje, ingresás un código 2FA y se envía a toda la lista (de a 50, con una barra de progreso). Cada correo lleva el enlace para darse de baja. Si cerrás la pestaña, una función programada (`send-queue`, cada 5 minutos) termina el envío. Un correo nunca se manda dos veces a la misma persona. Necesita `SMTP_URL` (Resend, Brevo, Mailgun, etc. ofrecen SMTP) y `MAIL_FROM` con un remitente verificado en ese proveedor.
 
+## Aviso de lanzamiento automático
+
+Cuando el sitio se abre al público (a mano desde el panel o porque llegó la hora programada), se manda **una sola vez** un correo a toda la lista de espera avisando que ya está abierto. Si abrís desde el panel sale al instante; si fue programado, lo manda la función `send-queue` en un máximo de 5 minutos. Bloquear y volver a abrir no repite el aviso, y nadie lo recibe dos veces. Hace falta `SMTP_URL` y `MAIL_FROM`; si todavía no los configuraste, el aviso espera y sale cuando los cargues. Se desactiva con `AUTO_LAUNCH_EMAIL=0`.
+
+Ejemplo con Gmail (necesita una «contraseña de aplicación» de Google, con verificación en dos pasos activada): `SMTP_URL=smtps://tucorreo%40gmail.com:CONTRASEÑA_DE_APLICACION@smtp.gmail.com:465` (la `@` va como `%40`) y `MAIL_FROM=KLIPTA studio <tucorreo@gmail.com>`. Gmail permite unos 500 correos por día.
+
 ## Cuentas y acceso
 
 - `tudominio.com/login`: crear cuenta o ingresar con **email y contraseña** (se confirma por un enlace al correo) o con **Google**.
 - Una cuenta común **no da acceso a la app**: solo ve su página `/cuenta`.
-- El correo de `ADMIN_EMAILS`, ya confirmado, puede activar el acceso: la primera vez crea su 2FA en `/cuenta` (escanea un QR en su app de autenticación) y desde entonces entra con un código de 6 dígitos. Sin ese código nadie obtiene permisos de administrador, aunque tenga la contraseña o la cuenta de Google. El ingreso `/admin/login` por CLI sigue funcionando.
+- **Con Google:** si el correo verificado por Google está en `ADMIN_EMAILS`, la sesión es de administrador sin pedir 2FA (la protege tu cuenta de Google), y las acciones críticas del panel solo piden confirmar. Esas sesiones duran lo mismo que las demás y quedan registradas en la auditoría. Si preferís exigir siempre un código, entrá por contraseña + 2FA.
+- El correo de `ADMIN_EMAILS`, ya confirmado, puede activar el acceso con contraseña: la primera vez crea su 2FA en `/cuenta` (escanea un QR en su app de autenticación) y desde entonces entra con un código de 6 dígitos. Sin ese código nadie obtiene permisos de administrador, aunque tenga la contraseña o la cuenta de Google. El ingreso `/admin/login` por CLI sigue funcionando.
 - **Google**: en Google Cloud Console → APIs y servicios → Credenciales → ID de cliente OAuth (aplicación web). Origen autorizado: `https://tudominio.com`. URI de redirección: `https://tudominio.com/auth/google/callback`. Cargá `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en Netlify. Sin esas variables el botón no aparece.
 - Todavía no hay «olvidé mi contraseña»; con Google no hace falta.
 

@@ -216,7 +216,7 @@ describe('ingreso con Google', () => {
       nonce = u.searchParams.get('nonce');
       const cb = await s.req(`/auth/google/callback?code=abc&state=${u.searchParams.get('state')}`, { cookie: ck(st) });
       assert.equal(cb.status, 200);
-      assert.match(cb.text, /\/cuenta/);
+      assert.match(cb.text, /url=\/"/);
       const cookie = ck({ setCookie: cb.setCookie.filter((c) => c.startsWith('klipta_uid=')) });
       const me = await s.req('/api/auth/me', { cookie });
       assert.equal(me.body.email, 'ana@example.com');

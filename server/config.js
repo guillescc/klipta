@@ -40,19 +40,21 @@ export function loadConfig(env = process.env, overrides = {}) {
   // ALLOWED_HOSTS es opcional: si se define, solo se aceptan esos hosts (acepta comodín, ej: *.netlify.app).
   const HOST_RE = /^(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*$/;
   let siteOrigin = '';
-  const rawSite = String(env.SITE_URL || (isProd ? env.URL : '') || '').trim();
-  if (rawSite) {
+  const toOrigin = (raw) => {
     try {
-      const u = new URL(rawSite);
-      if (!['http:', 'https:'].includes(u.protocol)) throw new Error('protocolo');
-      siteOrigin = u.origin;
+      const u = new URL(String(raw || '').trim());
+      return ['http:', 'https:'].includes(u.protocol) ? u.origin : '';
     } catch {
-      if (env.SITE_URL) errors.push('SITE_URL debe ser una dirección completa, ej: https://klipta.app');
+      return '';
     }
-  }
+  };
+  siteOrigin = toOrigin(env.SITE_URL);
+  if (env.SITE_URL && !siteOrigin) errors.push('SITE_URL debe ser una dirección completa, ej: https://klipta.app');
+  // La URL que define Netlify solo sirve de respaldo para los enlaces de los correos (no para el ingreso con Google).
+  const siteOriginHint = isProd ? toOrigin(env.URL) : '';
   const allowedHosts = toList(env.ALLOWED_HOSTS || (isProd ? '' : 'localhost,127.0.0.1'));
   for (const h of allowedHosts) if (!HOST_RE.test(h.replace(/^\*\./, ''))) errors.push(`ALLOWED_HOSTS tiene un host inválido: ${h}`);
-  if (siteOrigin && allowedHosts.length) allowedHosts.push(new URL(siteOrigin).hostname.toLowerCase());
+  for (const o of [siteOrigin, siteOriginHint]) if (o && allowedHosts.length) allowedHosts.push(new URL(o).hostname.toLowerCase());
 
   // El número de proxies delante del servidor. Define de dónde sale req.ip, que usan
   // los límites de intentos. Mal configurado, todos los usuarios comparten el mismo límite.
@@ -87,6 +89,9 @@ export function loadConfig(env = process.env, overrides = {}) {
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : null,
     // Dirección pública del sitio para enlaces de correos. Vacía = se arma con el Host del pedido (y los correos masivos no pueden armar enlaces).
     siteOrigin,
+    siteOriginHint,
+    // Al abrirse el sitio, avisar por correo a toda la lista de espera (una sola vez). Se desactiva con AUTO_LAUNCH_EMAIL=0.
+    autoLaunchEmail: toBool(env.AUTO_LAUNCH_EMAIL, true),
     adminIpAllowlist: toList(env.ADMIN_IP_ALLOWLIST),
     smtpUrl: env.SMTP_URL || '',
     mailFrom: env.MAIL_FROM || 'KLIPTA studio <no-reply@localhost>',

@@ -10,7 +10,7 @@ const STALE_MS = 10 * 60_000;
  * los dispara el panel o la función programada. Cada destinatario se "reserva" con una inserción única:
  * dos lotes en paralelo no pueden mandarle el mismo correo a la misma persona.
  */
-export function createCampaigns({ db, mailer, clock = Date.now }) {
+export function createCampaigns({ db, mailer, clock = Date.now, autoLaunch = true }) {
   const counts = async (c) => {
     const rows = await db.all('SELECT status, COUNT(*)::int AS n FROM campaign_sends WHERE campaign_id = $1 GROUP BY status', [c.id]);
     const by = Object.fromEntries(rows.map((r) => [r.status, r.n]));
@@ -45,6 +45,25 @@ export function createCampaigns({ db, mailer, clock = Date.now }) {
       const max = (await db.one('SELECT COALESCE(MAX(id), 0)::int AS m FROM waitlist')).m;
       const row = await db.one('INSERT INTO campaigns (subject, body, max_wl_id, created_by, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING *', [subject, body, max, actor || null, clock()]);
       return counts(row);
+    },
+
+    /**
+     * Aviso de lanzamiento automático: cuando el sitio ya está abierto al público, crea UNA vez la campaña que
+     * avisa a toda la lista. La reserva en `settings` es atómica: aunque lo llamen dos funciones a la vez, se crea una sola.
+     * Sin correo configurado no hace nada (y no gasta la única oportunidad). Devuelve true si creó la campaña.
+     */
+    async autoLaunchNotice({ launched, actor = 'automático' }) {
+      if (!autoLaunch || !mailer || !launched) return false;
+      const claimed = await db.one("INSERT INTO settings (key, value) VALUES ('launch_notice', $1) ON CONFLICT (key) DO NOTHING RETURNING key", [String(clock())]);
+      if (!claimed) return false;
+      try {
+        const max = (await db.one('SELECT COALESCE(MAX(id), 0)::int AS m FROM waitlist')).m;
+        await db.run("INSERT INTO campaigns (subject, body, max_wl_id, created_by, created_at, kind) VALUES ($1, '', $2, $3, $4, 'launch')", ['KLIPTA studio ya está abierto', max, actor, clock()]);
+      } catch (err) {
+        await db.run("DELETE FROM settings WHERE key = 'launch_notice'"); // que se pueda reintentar
+        throw err;
+      }
+      return true;
     },
 
     async get(id) {
@@ -93,7 +112,8 @@ export function createCampaigns({ db, mailer, clock = Date.now }) {
           people.slice(i, i + PARALLEL).map(async (p) => {
             let ok = true;
             try {
-              await mailer.sendCampaign(p.email, p.token, { subject: c.subject, body: c.body });
+              if (c.kind === 'launch') await mailer.sendLaunch(p.email, p.token);
+              else await mailer.sendCampaign(p.email, p.token, { subject: c.subject, body: c.body });
             } catch (err) {
               ok = false;
               log.warn('send_failed', { campaign: id, message: String(err.message).slice(0, 120) });

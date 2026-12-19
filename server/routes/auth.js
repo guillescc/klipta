@@ -167,9 +167,11 @@ export function authRouter({ config, db, users, sessions, google, audit, mailer,
 }
 
 /** Rutas con redirecciones (no son API): confirmar email y vuelta de Google. */
-export function authPages({ config, users, google, urls, legal }) {
+export function authPages({ config, db, users, sessions, audit, google, urls, legal }) {
   const r = express.Router();
   const noStore = (res) => res.setHeader('Cache-Control', 'no-store');
+  const normIp = (ip) => String(ip || '').replace(/^::ffff:/, '');
+  const ipAllowed = (req) => config.adminIpAllowlist.length === 0 || config.adminIpAllowlist.map(normIp).includes(normIp(req.ip));
 
   r.get('/auth/verify', async (req, res) => {
     noStore(res);
@@ -197,9 +199,23 @@ export function authPages({ config, users, google, urls, legal }) {
       if (!email) throw new Error('email');
       const u = await users.loginWithGoogle({ sub: g.sub, email, consentVersion: g.consentVersion });
       const s = await users.createSession(u.id);
-      res.setHeader('Set-Cookie', [google.clearCookie(), s.setCookie]);
-      // Página intermedia en vez de redirección: así la cookie (SameSite=Strict) viaja en la navegación siguiente.
-      return res.type('html').send('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/cuenta"><title>Entrando…</title><p>Entrando… <a href="/cuenta">Continuar</a></p>');
+      const cookies = [google.clearCookie(), s.setCookie];
+      // Un correo de ADMIN_EMAILS (verificado por Google) entra también como administrador: app completa y panel.
+      // Cualquier otra cuenta de Google solo tiene su cuenta: ve la lista de espera hasta el lanzamiento.
+      if (users.isAdminEmail(email) && ipAllowed(req)) {
+        const admin = await users.ensureGoogleAdmin(email);
+        if (admin) {
+          const a = await sessions.create(admin.id, req, { viaGoogle: true });
+          cookies.push(a.setCookie);
+          await audit.record(req, admin.username, 'login_google');
+          // La dirección real del sitio queda guardada para armar los enlaces de los correos automáticos.
+          await db.run("INSERT INTO settings (key, value) VALUES ('site_origin', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [urls.main(req)]);
+        }
+      }
+      res.setHeader('Set-Cookie', cookies);
+      // Página intermedia en vez de redirección: así las cookies (SameSite=Strict) viajan en la navegación siguiente.
+      // "/" decide: administradores ven la app; el resto va a /waitlist (o ve la app si ya se abrió al público).
+      return res.type('html').send('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>Entrando…</title><p>Entrando… <a href="/">Continuar</a></p>');
     } catch {
       return res.redirect(302, '/login?error=google');
     }

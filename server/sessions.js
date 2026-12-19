@@ -29,11 +29,11 @@ export function createSessions({ db, config, clock = Date.now }) {
   return {
     cookieName,
 
-    async create(adminId, req) {
+    async create(adminId, req, { viaGoogle = false } = {}) {
       const token = randomToken(32);
       const csrf = randomToken(24);
       const now = clock();
-      await db.run('INSERT INTO sessions (id, admin_id, csrf, created_at, last_seen, expires_at, ip, ua) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [
+      await db.run('INSERT INTO sessions (id, admin_id, csrf, created_at, last_seen, expires_at, ip, ua, via_google) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [
         sha256hex(token),
         adminId,
         csrf,
@@ -42,6 +42,7 @@ export function createSessions({ db, config, clock = Date.now }) {
         now + config.sessionMaxMs,
         req.ip || null,
         String(req.headers['user-agent'] || '').slice(0, 200),
+        viaGoogle ? 1 : 0,
       ]);
       // Se conservan solo las MAX_SESSIONS_PER_ADMIN más recientes.
       await db.run('DELETE FROM sessions WHERE admin_id = $1 AND id IN (SELECT id FROM sessions WHERE admin_id = $1 ORDER BY created_at DESC OFFSET $2)', [adminId, MAX_SESSIONS_PER_ADMIN]);
@@ -56,13 +57,13 @@ export function createSessions({ db, config, clock = Date.now }) {
       if (token) {
         const id = sha256hex(token);
         const row = await db.one(
-          'SELECT s.id, s.admin_id, s.csrf, s.created_at, s.last_seen, s.expires_at, a.username, a.disabled FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.id = $1',
+          'SELECT s.id, s.admin_id, s.csrf, s.created_at, s.last_seen, s.expires_at, s.via_google, a.username, a.disabled FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.id = $1',
           [id],
         );
         const now = clock();
         if (row && !row.disabled && now <= row.expires_at && now - row.last_seen <= config.sessionIdleMs) {
           if (now - row.last_seen > 30_000) await db.run('UPDATE sessions SET last_seen = $1 WHERE id = $2', [now, id]);
-          result = { adminId: row.admin_id, username: row.username, csrf: row.csrf, sessionId: id };
+          result = { adminId: row.admin_id, username: row.username, csrf: row.csrf, sessionId: id, viaGoogle: !!row.via_google };
         } else if (row) {
           await db.run('DELETE FROM sessions WHERE id = $1', [id]);
         }

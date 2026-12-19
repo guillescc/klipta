@@ -36,7 +36,7 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   const audit = createAudit(db, clock);
   const limiter = createRateLimiter({ db, clock });
   const legal = createLegal(webRoot);
-  const campaigns = createCampaigns({ db, mailer, clock });
+  const campaigns = createCampaigns({ db, mailer, clock, autoLaunch: config.autoLaunchEmail });
   const users = createUsers({ db, config, clock });
   const google = createGoogle({ config, clock, fetchImpl });
 
@@ -80,7 +80,7 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   app.head(['/waitlist', '/waitlist/'], waitlistPage);
 
   app.use(legalRouter(legal));
-  app.use(authPages({ config, users, google, urls, legal }));
+  app.use(authPages({ config, db, users, sessions, audit, google, urls, legal }));
   for (const page of ['login', 'cuenta']) {
     app.get(`/${page}`, noStore, (req, res, next) => res.sendFile(path.join(webRoot, 'auth', `${page}.html`), { dotfiles: 'deny', cacheControl: false, etag: false, lastModified: false }, (err) => err && next(err)));
   }
@@ -165,5 +165,6 @@ export function createApp({ config, db, clock = Date.now, mailer = null, webRoot
   });
 
   app.locals.campaigns = campaigns;
+  app.locals.launch = launch;
   return app;
 }

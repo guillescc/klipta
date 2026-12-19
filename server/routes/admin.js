@@ -77,6 +77,8 @@ export function adminRouter({ config, db, sessions, launch, audit, mailer, clock
 
   /** Confirmación con un código 2FA nuevo para acciones críticas. Devuelve true si pasó. */
   async function stepUp(req, res) {
+    // La sesión se abrió con Google (cuenta verificada de ADMIN_EMAILS): no hay segundo factor propio que pedir.
+    if (req.admin.viaGoogle) return true;
     const key = `stepup:${req.admin.adminId}`;
     if (await guard.isLocked(key)) {
       res.status(429).json({ error: 'locked', message: 'Demasiados intentos. Esperá unos minutos.' });
@@ -109,6 +111,7 @@ export function adminRouter({ config, db, sessions, launch, audit, mailer, clock
   r.get('/me', (req, res) => {
     res.json({
       username: req.admin.username,
+      viaGoogle: !!req.admin.viaGoogle,
       csrf: req.admin.csrf,
       serverNow: iso(clock()),
       security: {
@@ -172,6 +175,12 @@ export function adminRouter({ config, db, sessions, launch, audit, mailer, clock
     } else if (action === 'unlock_now') {
       await launch.set(now);
       await audit.record(req, req.admin.username, 'launch_open_now');
+      // Aviso automático a la lista: se crea ya y se manda el primer lote; el resto lo termina la función programada.
+      try {
+        if (await campaigns.autoLaunchNotice({ launched: true, actor: req.admin.username })) await campaigns.processPending(5000);
+      } catch (err) {
+        console.error(`[klipta] aviso de lanzamiento: ${String(err.message).slice(0, 120)}`);
+      }
     } else {
       await launch.set(null);
       await audit.record(req, req.admin.username, 'launch_lock');

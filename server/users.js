@@ -1,4 +1,5 @@
 import { decrypt, encrypt, hashPassword, randomToken, sha256hex, verifyPassword } from './crypto.js';
+import { generateSecret } from './totp.js';
 import { normalizeEmail } from './validate.js';
 
 const USER_IDLE_MS = 2 * 3_600_000;
@@ -122,6 +123,23 @@ export function createUsers({ db, config, clock = Date.now }) {
       }
       const row = await db.one('INSERT INTO users (email, email_verified, google_sub, consent_version, consent_at, created_at) VALUES ($1, 1, $2, $3, $4, $4) RETURNING id', [email, sub, consentVersion, now]);
       return { id: row.id, email };
+    },
+
+    /**
+     * Administrador que entra con Google: el correo es de ADMIN_EMAILS y Google ya lo verificó.
+     * Se crea (o se reutiliza) su fila de admin. Devuelve { id, username } o null si está deshabilitado.
+     * La contraseña y el secreto 2FA de esa fila son aleatorios y nadie los conoce: solo entra por Google.
+     */
+    async ensureGoogleAdmin(email) {
+      let admin = await db.one('SELECT id, username, disabled FROM admins WHERE lower(email) = lower($1)', [email]);
+      if (!admin) {
+        admin = await db.one(
+          'INSERT INTO admins (username, email, pass_hash, totp_enc, created_at) VALUES ($1,$1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id, username, disabled',
+          [email, await hashPassword(randomToken(48), config.scrypt), encrypt(generateSecret(), config.keys.enc), clock()],
+        );
+        admin ??= await db.one('SELECT id, username, disabled FROM admins WHERE lower(email) = lower($1) OR lower(username) = lower($1)', [email]);
+      }
+      return admin && !admin.disabled ? { id: admin.id, username: admin.username } : null;
     },
 
     /* ---------- permiso de administrador ---------- */

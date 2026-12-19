@@ -4,7 +4,7 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
 import { createLogger } from './log.js';
-import { createMailer } from './mailer.js';
+import { createMailer, resolveSite } from './mailer.js';
 
 const log = createLogger('server');
 
@@ -17,7 +17,7 @@ try {
 }
 
 const db = openDb(config.dbTarget);
-const app = createApp({ config, db, mailer: createMailer(config) });
+const app = createApp({ config, db, mailer: createMailer(config, { resolveSite: () => resolveSite(db) }) });
 
 if (!(await db.one('SELECT 1 AS x FROM admins LIMIT 1'))) {
   log.warn('No hay administradores. Creá el primero con: npm run admin -- create');

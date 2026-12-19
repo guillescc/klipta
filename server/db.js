@@ -109,6 +109,11 @@ const MIGRATIONS = [
       PRIMARY KEY (campaign_id, waitlist_id)
     )`,
   ],
+  // 3: sesiones de admin iniciadas con Google, y tipo de campaña (el aviso de lanzamiento automático)
+  [
+    `ALTER TABLE sessions ADD COLUMN IF NOT EXISTS via_google INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'custom'`,
+  ],
 ];
 
 /**

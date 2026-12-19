@@ -73,8 +73,11 @@ function confirmWithCode({ title, text, button = 'Confirmar', run }) {
     ok.textContent = button;
     code.value = '';
     msg.textContent = '';
+    // Sesión iniciada con Google: no hay código de app que pedir, alcanza con confirmar.
+    const noCode = !!(me && me.viaGoogle);
+    code.closest('label').hidden = noCode;
     dlg.hidden = false;
-    code.focus();
+    (noCode ? ok : code).focus();
     const close = (v) => {
       dlg.hidden = true;
       $('#dlgForm').onsubmit = null;
@@ -85,14 +88,14 @@ function confirmWithCode({ title, text, button = 'Confirmar', run }) {
     $('#dlgCancel').onclick = () => close(false);
     $('#dlgForm').onsubmit = async (e) => {
       e.preventDefault();
-      if (!/^\d{6}$/.test(code.value)) {
+      if (!noCode && !/^\d{6}$/.test(code.value)) {
         msg.textContent = 'Ingresá los 6 dígitos de tu app.';
         return;
       }
       ok.disabled = true;
       msg.textContent = '';
       try {
-        await run(code.value);
+        await run(noCode ? '' : code.value);
         close(true);
       } catch (err) {
         msg.textContent = err.message;

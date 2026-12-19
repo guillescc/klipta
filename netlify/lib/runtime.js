@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createApp } from '../../server/app.js';
 import { loadConfig } from '../../server/config.js';
 import { openDb } from '../../server/db.js';
-import { createMailer } from '../../server/mailer.js';
+import { createMailer, resolveSite } from '../../server/mailer.js';
 
 // Los archivos de web/ viajan con la función (included_files en netlify.toml). Se busca dónde quedaron.
 function findWebRoot() {
@@ -33,7 +33,7 @@ export function getRuntime() {
     throw Object.assign(new Error(`Falta la base de datos: activá Netlify DB (variable NETLIFY_DB_URL) o definí DATABASE_URL con una URL de Postgres (postgres://...). ${hint}`), { isConfigError: true });
   }
   const db = openDb(config.dbTarget);
-  const app = createApp({ config, db, mailer: createMailer(config), webRoot: findWebRoot() });
+  const app = createApp({ config, db, mailer: createMailer(config, { resolveSite: () => resolveSite(db) }), webRoot: findWebRoot() });
   cached = { config, db, app };
   return cached;
 }

@@ -67,11 +67,14 @@ describe('configuración de producción: no arranca insegura', () => {
     assert.equal(c.isProd, true);
     assert.equal(c.forceHttps, true);
     assert.equal(c.siteOrigin, '');
+    assert.equal(c.siteOriginHint, '');
     assert.deepEqual(c.allowedHosts, []);
   });
   test('SITE_URL o la URL de Netlify fijan la dirección pública de los correos', () => {
     assert.equal(loadConfig({ ...good, SITE_URL: 'https://klipta.app/' }).siteOrigin, 'https://klipta.app');
-    assert.equal(loadConfig({ ...good, URL: 'https://klipta.netlify.app' }).siteOrigin, 'https://klipta.netlify.app');
+    const n = loadConfig({ ...good, URL: 'https://klipta.netlify.app' });
+    assert.equal(n.siteOrigin, ''); // la URL de Netlify no se usa para el ingreso con Google, solo de respaldo en los correos
+    assert.equal(n.siteOriginHint, 'https://klipta.netlify.app');
     assert.equal(loadConfig({ ...good, SITE_URL: 'https://klipta.app', URL: 'https://otro.netlify.app' }).siteOrigin, 'https://klipta.app');
   });
   for (const [name, patch] of [

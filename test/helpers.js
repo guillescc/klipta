@@ -67,6 +67,7 @@ export async function start({ config: over = {}, mailer = null, admin = true, en
   };
 
   return {
+    app,
     req,
     raw,
     login,
